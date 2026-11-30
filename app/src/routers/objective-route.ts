@@ -8,7 +8,12 @@ import {
   objectiveIdParams,
   updateObjectiveRequest,
 } from '../requests/objective';
-import { objectiveService } from '../service-di';
+import {
+  createObjectiveCommentRequest,
+  listObjectiveCommentsQuery,
+  objectiveCommentParams,
+} from '../requests/objective-comment';
+import { objectiveCommentService, objectiveService } from '../service-di';
 import { getActor, requireAuth } from '../middleware/require-auth';
 
 // Who may see or manage which objective is decided in ObjectiveService,
@@ -81,6 +86,49 @@ export const objectiveRoute = new Elysia({
     {
       params: objectiveIdParams,
       body: changeObjectiveStatusRequest,
+    },
+  )
+
+  // Comments: anyone who can see the objective can read and write them
+  .get(
+    '/:id/comment',
+    async ({ params: { id }, query, authSession }) => {
+      const { page, perPage, orderDirection, ...filter } = query;
+      return await objectiveCommentService.getComments(
+        id,
+        { page: Number(page), perPage: Number(perPage) },
+        orderDirection as OrderDirection,
+        filter,
+        getActor(authSession),
+      );
+    },
+    {
+      params: objectiveIdParams,
+      query: listObjectiveCommentsQuery,
+    },
+  )
+
+  .post(
+    '/:id/comment',
+    async ({ params: { id }, body, authSession, set }) => {
+      const result = await objectiveCommentService.createComment(id, body, getActor(authSession));
+      set.status = 201;
+      return result;
+    },
+    {
+      params: objectiveIdParams,
+      body: createObjectiveCommentRequest,
+    },
+  )
+
+  // By the objective's owner, anyone who may manage it, or the comment's author
+  .patch(
+    '/:id/comment/:commentId/resolve',
+    async ({ params: { id, commentId }, authSession }) => {
+      return await objectiveCommentService.resolveComment(id, commentId, getActor(authSession));
+    },
+    {
+      params: objectiveCommentParams,
     },
   )
 

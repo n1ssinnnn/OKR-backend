@@ -317,6 +317,33 @@ export const keyResult = pgTable(
   ],
 );
 
+// Feedback on an objective, e.g. from an executive who may not edit it.
+// Anyone who can see the objective can comment; resolving marks it as acted on.
+export const objectiveComment = pgTable(
+  'objective_comment',
+  {
+    id: text('id').primaryKey(),
+    objectiveId: text('objective_id')
+      .notNull()
+      .references(() => objective.id, { onDelete: 'restrict' }),
+    body: text('body').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    // Both set together when the comment is resolved
+    resolvedBy: text('resolved_by').references(() => user.id, { onDelete: 'restrict' }),
+    resolvedAt: timestamp('resolved_at'),
+  },
+  (table) => [
+    index('objective_comment_objectiveId_createdAt_idx').on(table.objectiveId, table.createdAt),
+    check(
+      'objective_comment_resolved_pair',
+      sql`(${table.resolvedBy} IS NULL) = (${table.resolvedAt} IS NULL)`,
+    ),
+  ],
+);
+
 // Append-only progress history: each check-in also updates keyResult.currentValue.
 export const keyResultCheckIn = pgTable(
   'key_result_check_in',
@@ -423,6 +450,18 @@ export const objectiveRelations = relations(objective, ({ one, many }) => ({
   }),
   children: many(objective, { relationName: 'objective_alignment' }),
   keyResults: many(keyResult),
+  comments: many(objectiveComment),
+}));
+
+export const objectiveCommentRelations = relations(objectiveComment, ({ one }) => ({
+  objective: one(objective, {
+    fields: [objectiveComment.objectiveId],
+    references: [objective.id],
+  }),
+  author: one(user, {
+    fields: [objectiveComment.createdBy],
+    references: [user.id],
+  }),
 }));
 
 export const keyResultRelations = relations(keyResult, ({ one, many }) => ({
@@ -462,6 +501,7 @@ const schemaTables = {
   verification,
   cycle,
   objective,
+  objectiveComment,
   keyResult,
   keyResultCheckIn,
 };
