@@ -4,6 +4,7 @@ import type { OrderDirection, OrderingParams } from '../../../packages/domains/e
 import {
   createObjectiveRequest,
   listObjectivesQuery,
+  changeObjectiveStatusRequest,
   objectiveIdParams,
   updateObjectiveRequest,
 } from '../requests/objective';
@@ -68,5 +69,17 @@ export const objectiveRoute = new Elysia({
     {
       params: objectiveIdParams,
       body: updateObjectiveRequest,
+    },
+  )
+
+  // Forward only: draft → active → completed, draft/active → cancelled
+  .patch(
+    '/:id/status',
+    async ({ params: { id }, body: { status }, authSession }) => {
+      return await objectiveService.changeObjectiveStatus(id, status, getActor(authSession));
+    },
+    {
+      params: objectiveIdParams,
+      body: changeObjectiveStatusRequest,
     },
   );

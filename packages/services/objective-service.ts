@@ -1,6 +1,7 @@
 import type { OrderingParams, PagingParams, PagingResult } from '../domains/entities/common';
-import type { CycleStatus } from '../domains/entities/cycle';
+import type { Cycle, CycleStatus } from '../domains/entities/cycle';
 import {
+  OBJECTIVE_STATUS_TRANSITIONS,
   OPEN_OBJECTIVE_STATUSES,
   type Objective,
   type ObjectiveLevel,
@@ -155,6 +156,42 @@ export class ObjectiveService {
     }
   }
 
+  // Forward-only status changes (see OBJECTIVE_STATUS_TRANSITIONS), by whoever may
+  // manage the objective, while its cycle is open. Activating also needs an active cycle.
+  async changeObjectiveStatus(
+    id: string,
+    status: ObjectiveStatus,
+    actor: Actor,
+  ): Promise<Objective> {
+    try {
+      const current = await this.getVisibleObjective(id, actor);
+      this.assertCanManage(actor, current);
+
+      const allowed = OBJECTIVE_STATUS_TRANSITIONS[current.status];
+      if (!allowed.includes(status)) {
+        throw new Errors.Conflict(
+          `Cannot change status from ${current.status} to ${status}` +
+            (allowed.length ? `; allowed: ${allowed.join(', ')}` : `; ${current.status} is final`),
+        );
+      }
+
+      const cycle = await this.assertCycleOpen(current.cycleId);
+      if (status === 'active' && cycle.status !== 'active') {
+        throw new Errors.Conflict(
+          `Cycle is ${cycle.status}; objectives can be activated once the cycle is active`,
+        );
+      }
+
+      const updated = await this.objectiveRepo.updateStatus(id, current.status, status, actor.id);
+      if (!updated) {
+        throw new Errors.Conflict('Objective was changed meanwhile; reload it and try again');
+      }
+      return updated;
+    } catch (error: unknown) {
+      throw this.toServiceError(error, 'Failed to change objective status');
+    }
+  }
+
   private assertOpen(status: ObjectiveStatus): void {
     if (!(OPEN_OBJECTIVE_STATUSES as readonly ObjectiveStatus[]).includes(status)) {
       throw new Errors.Conflict(`Objective is ${status} and can no longer be changed`);
@@ -232,12 +269,13 @@ export class ObjectiveService {
     }
   }
 
-  private async assertCycleOpen(cycleId: string): Promise<void> {
+  private async assertCycleOpen(cycleId: string): Promise<Cycle> {
     const cycle = await this.cycleRepo.findById(cycleId);
     if (!cycle) throw new Errors.NotFound(`Cycle not found: ${cycleId}`);
     if (!OPEN_CYCLE_STATUSES.includes(cycle.status)) {
       throw new Errors.Conflict(`Cycle is ${cycle.status}; objectives can no longer be changed`);
     }
+    return cycle;
   }
 
   // Strict tree: the parent is in the same cycle, exactly one level up,

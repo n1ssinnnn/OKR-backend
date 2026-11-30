@@ -35,6 +35,10 @@ export const updateObjectiveRequest = t.Object(
   { minProperties: 1 },
 );
 
+export const changeObjectiveStatusRequest = t.Object({
+  status: t.UnionEnum(OBJECTIVE_STATUSES),
+});
+
 export const createObjectiveRequest = t.Object({
   cycleId: requiredText,
   level: t.UnionEnum(OBJECTIVE_LEVELS),

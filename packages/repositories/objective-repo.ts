@@ -2,7 +2,12 @@ import { and, asc, count, desc, eq, inArray, isNull, or, type SQL } from 'drizzl
 import { createId } from '@paralleldrive/cuid2';
 import { db, type DbOrTx } from '@db';
 import { objective } from '@db/schema';
-import { OPEN_OBJECTIVE_STATUSES, type Objective, type ObjectiveLevel } from '@entities/objective';
+import {
+  OPEN_OBJECTIVE_STATUSES,
+  type Objective,
+  type ObjectiveLevel,
+  type ObjectiveStatus,
+} from '@entities/objective';
 import {
   ORDER_DIRECTION,
   type OrderingParams,
@@ -102,6 +107,24 @@ export class ObjectiveRepository {
       .where(
         and(eq(objective.id, id), notDeleted, inArray(objective.status, OPEN_OBJECTIVE_STATUSES)),
       )
+      .returning();
+
+    return row ? this.mapToEntity(row) : null;
+  }
+
+  // Move an objective from `from` to `to`. Returns null (and changes nothing) if it is
+  // deleted or no longer in `from`, so two concurrent changes cannot both apply.
+  async updateStatus(
+    id: string,
+    from: ObjectiveStatus,
+    to: ObjectiveStatus,
+    updatedBy: string,
+    executor: DbOrTx = db,
+  ): Promise<Objective | null> {
+    const [row] = await executor
+      .update(objective)
+      .set({ status: to, updatedBy })
+      .where(and(eq(objective.id, id), notDeleted, eq(objective.status, from)))
       .returning();
 
     return row ? this.mapToEntity(row) : null;
