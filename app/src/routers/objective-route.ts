@@ -65,8 +65,8 @@ export const objectiveRoute = new Elysia({
     },
   )
 
-  // Partial update: only the fields sent are changed
-  .patch(
+  // Replaces the editable fields (title, details, owner, parent); all must be sent
+  .put(
     '/:id',
     async ({ params: { id }, body, authSession }) => {
       return await objectiveService.updateObjective(id, body, getActor(authSession));

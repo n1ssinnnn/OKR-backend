@@ -115,7 +115,9 @@ export class ObjectiveService {
     }
   }
 
-  // Edit title, details, owner or alignment of a draft/active objective in an open cycle.
+  // Replace title, details, owner and alignment of a draft/active objective in an open cycle.
+  // Owner and parent are only checked when they change, so an unchanged parent that was
+  // cancelled later does not block editing the title.
   // The actor must be allowed to manage the objective both before and after the change,
   // so e.g. an employee cannot hand their objective to a colleague.
   async updateObjective(
@@ -129,12 +131,13 @@ export class ObjectiveService {
       this.assertOpen(current.status);
       await this.assertCycleOpen(current.cycleId);
 
-      const changes: ObjectiveChanges = {};
-      if (input.title !== undefined) changes.title = input.title.trim();
-      if (input.details !== undefined) changes.details = input.details?.trim() || null;
+      const changes: ObjectiveChanges = {
+        title: input.title.trim(),
+        details: input.details?.trim() || null,
+      };
 
-      if (input.ownerId !== undefined) {
-        const ownerId = input.ownerId.trim();
+      const ownerId = input.ownerId.trim();
+      if (ownerId !== current.ownerId) {
         const owner = await this.userRepo.findById(ownerId);
         if (!owner) throw new Errors.NotFound(`Owner not found: ${ownerId}`);
         if (current.departmentId !== null && owner.departmentId !== current.departmentId) {
@@ -144,12 +147,12 @@ export class ObjectiveService {
         changes.ownerId = ownerId;
       }
 
-      if (input.parentObjectiveId !== undefined) {
-        const parentObjectiveId = input.parentObjectiveId?.trim() || null;
+      const parentObjectiveId = input.parentObjectiveId?.trim() || null;
+      if (parentObjectiveId !== current.parentObjectiveId) {
         await this.assertValidParent(parentObjectiveId, current);
         changes.parentObjectiveId = parentObjectiveId;
-        // Setting the alignment (or removing it on purpose) resolves the flag
-        changes.needsRealignment = false;
+        // Aligning to a new parent resolves the flag set when the old parent was deleted
+        if (parentObjectiveId !== null) changes.needsRealignment = false;
       }
 
       const updated = await this.objectiveRepo.update(id, changes, actor.id);

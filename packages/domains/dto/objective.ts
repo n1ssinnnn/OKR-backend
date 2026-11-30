@@ -12,14 +12,15 @@ export type CreateObjectiveRequest = {
   ownerId?: string;
 };
 
-// Only these fields can change; cycle, level and department are fixed once created.
+// PUT body: every editable field, sent in full. Cycle, level and department are fixed
+// once created.
 export type UpdateObjectiveRequest = {
-  title?: string;
+  title: string;
   // null or blank clears it
-  details?: string | null;
-  ownerId?: string;
+  details: string | null;
+  ownerId: string;
   // null removes the alignment
-  parentObjectiveId?: string | null;
+  parentObjectiveId: string | null;
 };
 
 export type ObjectiveFilter = {

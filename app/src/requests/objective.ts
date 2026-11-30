@@ -24,17 +24,15 @@ export const listObjectivesQuery = t.Composite([
   }),
 ]);
 
-export const updateObjectiveRequest = t.Object(
-  {
-    title: t.Optional(requiredText),
-    // null or blank clears it
-    details: t.Optional(t.Nullable(t.String())),
-    ownerId: t.Optional(requiredText),
-    // null removes the alignment
-    parentObjectiveId: t.Optional(t.Nullable(t.String())),
-  },
-  { minProperties: 1 },
-);
+// Full replacement of the editable fields: every field must be sent
+export const updateObjectiveRequest = t.Object({
+  title: requiredText,
+  // null or blank clears it
+  details: t.Nullable(t.String()),
+  ownerId: requiredText,
+  // null removes the alignment
+  parentObjectiveId: t.Nullable(t.String()),
+});
 
 export const changeObjectiveStatusRequest = t.Object({
   status: t.UnionEnum(OBJECTIVE_STATUSES),
