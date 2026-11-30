@@ -58,14 +58,11 @@ export class UserRepository {
             where: (user, { and, eq }) => and(eq(user.email, email), eq(user.isActive, true)),
         });
 
-  // Find by email
-  async findByEmail(email: string): Promise<User | null> {
-    const row = await db.query.user.findFirst({
-      where: (user, { eq }) => eq(user.email, email),
-    });
+        if (!row) {
+            return null;
+        }
 
-    if (!row) {
-      return null;
+        return this.mapToEntity(row as UserQueryRow);
     }
 
     // Find All
