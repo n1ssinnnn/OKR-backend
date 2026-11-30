@@ -1,0 +1,8 @@
+node_modules
+dist
+out
+coverage
+bun.lock
+app/bun.lock
+supabase/migrations
+.env*

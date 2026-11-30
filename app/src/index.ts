@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia';
-import { openapi } from '@elysia/openapi'
-import { cors } from '@elysia/cors'
+import { openapi } from '@elysia/openapi';
+import { cors } from '@elysia/cors';
 import { auth } from '../../packages/auth/auth';
 import { userRoute } from './routers/user-route';
 import { signInRoute, signOutRoute } from './routers/auth-route';
@@ -13,39 +13,30 @@ const app = new Elysia()
   .use(errorHandler)
 
   // Open API
-  .use(openapi({
-    documentation: {
-      tags: [
-        { name: 'Authentication' },
-        { name: 'User' },
-      ]
-    }
-  }))
+  .use(
+    openapi({
+      documentation: {
+        tags: [{ name: 'Authentication' }, { name: 'User' }],
+      },
+    }),
+  )
 
   // CORS
   .use(
     cors({
-      origin: "http://localhost:3001",
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      origin: 'http://localhost:3001',
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       credentials: true,
-      allowedHeaders: ["Content-Type", "Authorization"],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     }),
   )
 
   // mount
   .mount(auth.handler)
 
-  // API routes 
-  .group('/api/v1', (app) =>
-    app
-      .use(signInRoute)
-      .use(requireAuth)
-      .use(signOutRoute)
-      .use(userRoute)
-  )
+  // API routes
+  .group('/api/v1', (app) => app.use(signInRoute).use(requireAuth).use(signOutRoute).use(userRoute))
 
   .listen(3001);
 
-console.log(
-  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
-);
+console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
