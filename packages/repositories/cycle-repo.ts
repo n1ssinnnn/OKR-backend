@@ -101,8 +101,7 @@ export class CycleRepository {
     const where = and(...conditions);
 
     const column =
-      SORTABLE_COLUMNS[ordering.orderBy as keyof typeof SORTABLE_COLUMNS] ??
-      cycle.createdAt;
+      SORTABLE_COLUMNS[ordering.orderBy as keyof typeof SORTABLE_COLUMNS] ?? cycle.createdAt;
     const direction = ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
 
     const [rows, countResult] = await Promise.all([

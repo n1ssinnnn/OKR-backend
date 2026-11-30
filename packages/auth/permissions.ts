@@ -4,7 +4,7 @@ import type { UserRole } from '../domains/entities/user';
 
 // Resources and the actions on them. Add OKR resources here as they are implemented.
 export const statement = {
-    ...defaultStatements,
+  ...defaultStatements,
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -18,8 +18,8 @@ export const manager = ac.newRole({});
 
 // Default role for new users; same as Better Auth's default "user" role (no admin permissions)
 export const employee = ac.newRole({
-    user: [],
-    session: [],
+  user: [],
+  session: [],
 });
 
 // Keyed by UserRole so the roles here stay in sync with USER_ROLES

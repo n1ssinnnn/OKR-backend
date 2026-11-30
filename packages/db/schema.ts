@@ -129,10 +129,7 @@ export const cycleStatusEnum = pgEnum('cycle_status', CYCLE_STATUSES);
 export const cycleTypeEnum = pgEnum('cycle_type', CYCLE_TYPES);
 
 export const objectiveLevelEnum = pgEnum('objective_level', OBJECTIVE_LEVELS);
-export const objectiveStatusEnum = pgEnum(
-  'objective_status',
-  OBJECTIVE_STATUSES,
-);
+export const objectiveStatusEnum = pgEnum('objective_status', OBJECTIVE_STATUSES);
 
 // Yes/no key results are modelled as `number` 0 → 1 (or split into countable milestones).
 export const metricTypeEnum = pgEnum('metric_type', METRIC_TYPES);
@@ -193,10 +190,9 @@ export const objective = pgTable(
     // Alignment: single parent → alignment forms a tree.
     // SET NULL only fires on hard delete; soft delete / cancel of a parent
     // is handled in the use case (flag children for re-alignment).
-    parentObjectiveId: text('parent_objective_id').references(
-      (): AnyPgColumn => objective.id,
-      { onDelete: 'set null' },
-    ),
+    parentObjectiveId: text('parent_objective_id').references((): AnyPgColumn => objective.id, {
+      onDelete: 'set null',
+    }),
     // Null = company-level objective.
     departmentId: text('department_id').references(() => department.id, {
       onDelete: 'restrict',
@@ -210,9 +206,7 @@ export const objective = pgTable(
     // Cached weighted average of THIS objective's own key results, 0–100.
     // Never rolled up from aligned child objectives.
     // Recomputed in the same transaction as every check-in / KR change.
-    progress: numeric('progress', { precision: 5, scale: 2, mode: 'number' })
-      .default(0)
-      .notNull(),
+    progress: numeric('progress', { precision: 5, scale: 2, mode: 'number' }).default(0).notNull(),
 
     ownerId: text('owner_id')
       .notNull()
@@ -250,10 +244,7 @@ export const objective = pgTable(
       sql`(${table.level} = 'company') = (${table.departmentId} IS NULL)`,
     ),
     // An objective cannot align to itself.
-    check(
-      'objective_not_self_parent',
-      sql`${table.parentObjectiveId} <> ${table.id}`,
-    ),
+    check('objective_not_self_parent', sql`${table.parentObjectiveId} <> ${table.id}`),
   ],
 );
 
@@ -290,9 +281,7 @@ export const keyResult = pgTable(
     })
       .default(0)
       .notNull(),
-    weight: numeric('weight', { precision: 5, scale: 2, mode: 'number' })
-      .default(1)
-      .notNull(),
+    weight: numeric('weight', { precision: 5, scale: 2, mode: 'number' }).default(1).notNull(),
     status: keyResultStatusEnum('status').default('active').notNull(),
     health: keyResultHealthEnum('health').default('on_track').notNull(),
 
@@ -319,10 +308,7 @@ export const keyResult = pgTable(
   (table) => [
     index('key_result_objectiveId_idx').on(table.objectiveId),
     index('key_result_ownerId_idx').on(table.ownerId),
-    check(
-      'key_result_target_differs',
-      sql`${table.targetValue} <> ${table.startValue}`,
-    ),
+    check('key_result_target_differs', sql`${table.targetValue} <> ${table.startValue}`),
     check('key_result_weight_positive', sql`${table.weight} > 0`),
   ],
 );
@@ -355,14 +341,8 @@ export const keyResultCheckIn = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
-    index('check_in_keyResultId_createdAt_idx').on(
-      table.keyResultId,
-      table.createdAt,
-    ),
-    check(
-      'check_in_confidence_range',
-      sql`${table.confidence} BETWEEN 1 AND 10`,
-    ),
+    index('check_in_keyResultId_createdAt_idx').on(table.keyResultId, table.createdAt),
+    check('check_in_confidence_range', sql`${table.confidence} BETWEEN 1 AND 10`),
   ],
 );
 
@@ -454,19 +434,16 @@ export const keyResultRelations = relations(keyResult, ({ one, many }) => ({
   checkIns: many(keyResultCheckIn),
 }));
 
-export const keyResultCheckInRelations = relations(
-  keyResultCheckIn,
-  ({ one }) => ({
-    keyResult: one(keyResult, {
-      fields: [keyResultCheckIn.keyResultId],
-      references: [keyResult.id],
-    }),
-    author: one(user, {
-      fields: [keyResultCheckIn.createdBy],
-      references: [user.id],
-    }),
+export const keyResultCheckInRelations = relations(keyResultCheckIn, ({ one }) => ({
+  keyResult: one(keyResult, {
+    fields: [keyResultCheckIn.keyResultId],
+    references: [keyResult.id],
   }),
-);
+  author: one(user, {
+    fields: [keyResultCheckIn.createdBy],
+    references: [user.id],
+  }),
+}));
 
 /* ============================================================
  * Typed table map

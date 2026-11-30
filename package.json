@@ -6,7 +6,8 @@
   "devDependencies": {
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.6",
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "prettier": "^3.10.1"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -36,6 +37,8 @@
     "db:seed:local": "bun --env-file .env.local ./packages/db/seed.ts",
     "db:seed:supabase": "bun --env-file .env ./packages/db/seed.ts",
     "db:create-admin:local": "bun --env-file .env.local ./packages/db/create-admin.ts",
-    "db:create-admin:supabase": "bun --env-file .env ./packages/db/create-admin.ts"
+    "db:create-admin:supabase": "bun --env-file .env ./packages/db/create-admin.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   }
 }

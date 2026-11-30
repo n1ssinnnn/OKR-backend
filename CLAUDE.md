@@ -18,6 +18,8 @@ All scripts are run from the repo root with `bun run <script>`. The suffix decid
 - `db:create-admin:local --email … --password … --first-name … --last-name … --department "<name>" --position "<name>"` — create an admin account. Public sign-up is disabled (`disableSignUp`), so this is the only way to create the first admin; all other users are created by admins via `POST /api/v1/user` or `POST /api/v1/user/import` (.xlsx, department/position given by name).
 - `name=<migration_name> bun run generate` — generate a migration from `packages/db/schema.ts` into `supabase/migrations/` (does not apply it)
 
+- `format` / `format:check` — Prettier (config in `.prettierrc`: single quotes, semicolons, 2-space indent, width 100; migrations and lockfiles ignored via `.prettierignore`)
+
 There are no test or lint scripts configured. OpenAPI docs are served by `@elysia/openapi` (default path `/openapi`).
 
 ## Layout and architecture
