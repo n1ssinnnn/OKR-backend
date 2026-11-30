@@ -7,7 +7,7 @@ import {
   type ObjectiveLevel,
   type ObjectiveStatus,
 } from '../domains/entities/objective';
-import type { Actor, User, UserRole } from '../domains/entities/user';
+import type { Actor, User } from '../domains/entities/user';
 import { db } from '../db';
 import type {
   CreateObjectiveRequest,
@@ -20,9 +20,12 @@ import type { CycleRepository } from '../repositories/cycle-repo';
 import type { KeyResultRepository } from '../repositories/key-result-repo';
 import type { ObjectiveChanges, ObjectiveRepository } from '../repositories/objective-repo';
 import type { UserRepository } from '../repositories/user-repo';
-
-// Roles that see and manage objectives of every department
-const ORGANIZATION_WIDE_ROLES: readonly UserRole[] = ['admin', 'executive'];
+import {
+  assertCanManageObjective,
+  canViewObjective,
+  seesAllDepartments,
+  type ManagedTarget,
+} from './objective-access';
 
 // Objectives can only be created or changed while their cycle is open
 const OPEN_CYCLE_STATUSES: readonly CycleStatus[] = ['planning', 'active'];
@@ -35,9 +38,6 @@ const PARENT_LEVEL: Record<ObjectiveLevel, ObjectiveLevel | null> = {
 };
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-// The fields that decide who may manage an objective
-type ManagedTarget = Pick<Objective, 'level' | 'departmentId' | 'ownerId'>;
 
 export class ObjectiveService {
   constructor(
@@ -58,7 +58,7 @@ export class ObjectiveService {
     try {
       return await this.objectiveRepo.findAll(paging, ordering, {
         ...filter,
-        visibleToDepartmentId: this.seesAllDepartments(actor) ? undefined : actor.departmentId,
+        visibleToDepartmentId: seesAllDepartments(actor) ? undefined : actor.departmentId,
       });
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get objectives');
@@ -89,7 +89,7 @@ export class ObjectiveService {
 
       // Checked before the cycle and parent, so a caller without permission
       // cannot learn from 404 responses which of them exist
-      this.assertCanManage(actor, target);
+      assertCanManageObjective(actor, target);
 
       await this.assertCycleOpen(input.cycleId);
       await this.assertValidParent(parentObjectiveId, {
@@ -125,7 +125,7 @@ export class ObjectiveService {
   ): Promise<Objective> {
     try {
       const current = await this.getVisibleObjective(id, actor);
-      this.assertCanManage(actor, current);
+      assertCanManageObjective(actor, current);
       this.assertOpen(current.status);
       await this.assertCycleOpen(current.cycleId);
 
@@ -140,7 +140,7 @@ export class ObjectiveService {
         if (current.departmentId !== null && owner.departmentId !== current.departmentId) {
           throw new Errors.BadRequest('The owner must belong to the objective department');
         }
-        this.assertCanManage(actor, { ...current, ownerId });
+        assertCanManageObjective(actor, { ...current, ownerId });
         changes.ownerId = ownerId;
       }
 
@@ -171,7 +171,7 @@ export class ObjectiveService {
   ): Promise<Objective> {
     try {
       const current = await this.getVisibleObjective(id, actor);
-      this.assertCanManage(actor, current);
+      assertCanManageObjective(actor, current);
 
       const allowed = OBJECTIVE_STATUS_TRANSITIONS[current.status];
       if (!allowed.includes(status)) {
@@ -204,7 +204,7 @@ export class ObjectiveService {
   async deleteObjective(id: string, actor: Actor): Promise<DeleteObjectiveResult> {
     try {
       const current = await this.getVisibleObjective(id, actor);
-      this.assertCanManage(actor, current);
+      assertCanManageObjective(actor, current);
       await this.assertCycleOpen(current.cycleId);
 
       return await db.transaction(async (tx) => {
@@ -225,46 +225,6 @@ export class ObjectiveService {
   private assertOpen(status: ObjectiveStatus): void {
     if (!(OPEN_OBJECTIVE_STATUSES as readonly ObjectiveStatus[]).includes(status)) {
       throw new Errors.Conflict(`Objective is ${status} and can no longer be changed`);
-    }
-  }
-
-  private seesAllDepartments(actor: Actor): boolean {
-    return ORGANIZATION_WIDE_ROLES.includes(actor.role);
-  }
-
-  private canView(actor: Actor, objective: Objective): boolean {
-    return (
-      this.seesAllDepartments(actor) ||
-      objective.departmentId === null ||
-      objective.departmentId === actor.departmentId
-    );
-  }
-
-  // Who may create (and later edit) an objective, by level:
-  // - company:    admin, executive
-  // - department: admin, executive, manager of that department
-  // - individual: admin, executive, the owner, manager of the owner's department
-  private canManage(actor: Actor, target: ManagedTarget): boolean {
-    if (this.seesAllDepartments(actor)) return true;
-
-    const isDepartmentManager =
-      actor.role === 'manager' && target.departmentId === actor.departmentId;
-
-    switch (target.level) {
-      case 'company':
-        return false;
-      case 'department':
-        return isDepartmentManager;
-      case 'individual':
-        return target.ownerId === actor.id || isDepartmentManager;
-    }
-  }
-
-  private assertCanManage(actor: Actor, target: ManagedTarget): void {
-    if (!this.canManage(actor, target)) {
-      throw new Errors.Forbidden(
-        `You do not have permission to manage this ${target.level} objective`,
-      );
     }
   }
 
@@ -342,7 +302,7 @@ export class ObjectiveService {
 
   private async getVisibleObjective(id: string, actor: Actor): Promise<Objective> {
     const objective = await this.objectiveRepo.findById(id);
-    if (!objective || !this.canView(actor, objective)) {
+    if (!objective || !canViewObjective(actor, objective)) {
       throw new Errors.NotFound('Objective not found');
     }
     return objective;
