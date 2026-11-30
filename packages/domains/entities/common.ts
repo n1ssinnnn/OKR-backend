@@ -1,34 +1,34 @@
-export const ORDER_DIRECTION: Record<string, string> = {
-    ASC: 'asc',
-    DESC: 'desc',
+export const ORDER_DIRECTION = {
+  ASC: 'asc',
+  DESC: 'desc',
 } as const;
 
 export type PagingParams = {
-    perPage: number;
-    page: number;
+  perPage: number;
+  page: number;
 };
 
 export type PagingResult<T> = {
-    data: T[];
-    total: number;
-    page: number;
-    perPage: number;
-    totalPages: number;
+  data: T[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
 };
 
 export type OrderDirection =
-    (typeof ORDER_DIRECTION)[keyof typeof ORDER_DIRECTION];
+  (typeof ORDER_DIRECTION)[keyof typeof ORDER_DIRECTION];
 
 export type OrderingParams<T> = {
-    orderBy: keyof T;
-    orderDirection: OrderDirection;
+  orderBy: keyof T;
+  orderDirection: OrderDirection;
 };
 
 export type SearchParams<T> = {
-    [K in keyof T]?: string;
+  [K in keyof T]?: string;
 };
 
 export type SuccessResponse = {
-    isSuccess: boolean;
-    message?: string;
+  isSuccess: boolean;
+  message?: string;
 };

@@ -105,7 +105,8 @@
       "@db": ["../packages/db/index.ts"],
       "@db/*": ["../packages/db/*"],
       "@infra": ["../packages/domains/infra/index.ts"],
-      "@infra/*": ["../packages/domains/infra/*"]
+      "@infra/*": ["../packages/domains/infra/*"],
+      "@entities/*": ["../packages/domains/entities/*"]
     }
   }
 }
