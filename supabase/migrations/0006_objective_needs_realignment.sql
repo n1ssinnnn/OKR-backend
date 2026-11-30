@@ -1,0 +1,1 @@
+ALTER TABLE "objective" ADD COLUMN "needs_realignment" boolean DEFAULT false NOT NULL;
