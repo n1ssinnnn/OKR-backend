@@ -82,4 +82,15 @@ export const objectiveRoute = new Elysia({
       params: objectiveIdParams,
       body: changeObjectiveStatusRequest,
     },
+  )
+
+  // Soft delete; returns the children that were unlinked so the client can tell their owners
+  .delete(
+    '/:id',
+    async ({ params: { id }, authSession }) => {
+      return await objectiveService.deleteObjective(id, getActor(authSession));
+    },
+    {
+      params: objectiveIdParams,
+    },
   );

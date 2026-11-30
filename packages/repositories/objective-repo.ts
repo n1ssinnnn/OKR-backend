@@ -14,7 +14,7 @@ import {
   type PagingParams,
   type PagingResult,
 } from '@entities/common';
-import type { ObjectiveFilter } from '../domains/dto/objective';
+import type { ObjectiveFilter, UnlinkedChildObjective } from '../domains/dto/objective';
 import { Errors } from '../domains/errors';
 import { buildPagingResult } from '../domains/helper/paging';
 
@@ -32,7 +32,7 @@ export type NewObjective = {
 };
 
 export type ObjectiveChanges = Partial<
-  Pick<Objective, 'title' | 'details' | 'ownerId' | 'parentObjectiveId'>
+  Pick<Objective, 'title' | 'details' | 'ownerId' | 'parentObjectiveId' | 'needsRealignment'>
 >;
 
 export type ObjectiveListFilter = ObjectiveFilter & {
@@ -62,6 +62,7 @@ export class ObjectiveRepository {
       id: row.id,
       cycleId: row.cycleId,
       parentObjectiveId: row.parentObjectiveId,
+      needsRealignment: row.needsRealignment,
       departmentId: row.departmentId,
       title: row.title,
       details: row.details,
@@ -130,6 +131,40 @@ export class ObjectiveRepository {
     return row ? this.mapToEntity(row) : null;
   }
 
+  // Soft delete. Returns false if the objective does not exist or is already deleted.
+  async softDelete(id: string, deletedBy: string, executor: DbOrTx = db): Promise<boolean> {
+    const rows = await executor
+      .update(objective)
+      .set({ deletedAt: new Date(), deletedBy, updatedBy: deletedBy })
+      .where(and(eq(objective.id, id), notDeleted))
+      .returning({ id: objective.id });
+
+    return rows.length > 0;
+  }
+
+  // Remove the alignment of every child of `parentId`. Open (draft/active) children are
+  // flagged with needsRealignment; completed/cancelled ones can't be edited, so only unlinked.
+  async unlinkChildren(
+    parentId: string,
+    updatedBy: string,
+    executor: DbOrTx = db,
+  ): Promise<UnlinkedChildObjective[]> {
+    return executor
+      .update(objective)
+      .set({
+        parentObjectiveId: null,
+        needsRealignment: inArray(objective.status, OPEN_OBJECTIVE_STATUSES),
+        updatedBy,
+      })
+      .where(and(eq(objective.parentObjectiveId, parentId), notDeleted))
+      .returning({
+        id: objective.id,
+        title: objective.title,
+        level: objective.level,
+        ownerId: objective.ownerId,
+      });
+  }
+
   // Find by ID (not deleted)
   async findById(id: string, executor: DbOrTx = db): Promise<Objective | null> {
     const [row] = await executor
@@ -156,6 +191,9 @@ export class ObjectiveRepository {
     if (filter.status) conditions.push(eq(objective.status, filter.status));
     if (filter.parentObjectiveId) {
       conditions.push(eq(objective.parentObjectiveId, filter.parentObjectiveId));
+    }
+    if (filter.needsRealignment !== undefined) {
+      conditions.push(eq(objective.needsRealignment, filter.needsRealignment));
     }
     if (filter.visibleToDepartmentId) {
       conditions.push(

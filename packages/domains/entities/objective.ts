@@ -27,6 +27,8 @@ export type Objective = {
   id: string;
   cycleId: string;
   parentObjectiveId: string | null;
+  // True when the parent was deleted and the objective should be aligned to another one
+  needsRealignment: boolean;
   departmentId: string | null;
   title: string;
   details: string | null;

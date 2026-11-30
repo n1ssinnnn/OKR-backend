@@ -20,6 +20,7 @@ export const listObjectivesQuery = t.Composite([
     ownerId: t.Optional(t.String()),
     status: optionalEnum(OBJECTIVE_STATUSES),
     parentObjectiveId: t.Optional(t.String()),
+    needsRealignment: t.Optional(t.Boolean()),
   }),
 ]);
 

@@ -1,4 +1,4 @@
-import type { ObjectiveLevel, ObjectiveStatus } from '@entities/objective';
+import type { Objective, ObjectiveLevel, ObjectiveStatus } from '@entities/objective';
 
 export type CreateObjectiveRequest = {
   cycleId: string;
@@ -29,4 +29,15 @@ export type ObjectiveFilter = {
   ownerId?: string;
   status?: ObjectiveStatus;
   parentObjectiveId?: string;
+  needsRealignment?: boolean;
+};
+
+// A child objective that lost its parent when the parent was deleted
+export type UnlinkedChildObjective = Pick<Objective, 'id' | 'title' | 'level' | 'ownerId'>;
+
+export type DeleteObjectiveResult = {
+  id: string;
+  // Children whose alignment was removed; open ones are flagged with needsRealignment
+  unlinkedChildren: UnlinkedChildObjective[];
+  deletedKeyResults: number;
 };

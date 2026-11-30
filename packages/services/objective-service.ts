@@ -8,13 +8,16 @@ import {
   type ObjectiveStatus,
 } from '../domains/entities/objective';
 import type { Actor, User, UserRole } from '../domains/entities/user';
+import { db } from '../db';
 import type {
   CreateObjectiveRequest,
+  DeleteObjectiveResult,
   ObjectiveFilter,
   UpdateObjectiveRequest,
 } from '../domains/dto/objective';
 import { Errors } from '../domains/errors';
 import type { CycleRepository } from '../repositories/cycle-repo';
+import type { KeyResultRepository } from '../repositories/key-result-repo';
 import type { ObjectiveChanges, ObjectiveRepository } from '../repositories/objective-repo';
 import type { UserRepository } from '../repositories/user-repo';
 
@@ -41,6 +44,7 @@ export class ObjectiveService {
     private readonly objectiveRepo: ObjectiveRepository,
     private readonly cycleRepo: CycleRepository,
     private readonly userRepo: UserRepository,
+    private readonly keyResultRepo: KeyResultRepository,
   ) {}
 
   // List objectives the actor may see: everything for admin/executive,
@@ -144,6 +148,8 @@ export class ObjectiveService {
         const parentObjectiveId = input.parentObjectiveId?.trim() || null;
         await this.assertValidParent(parentObjectiveId, current);
         changes.parentObjectiveId = parentObjectiveId;
+        // Setting the alignment (or removing it on purpose) resolves the flag
+        changes.needsRealignment = false;
       }
 
       const updated = await this.objectiveRepo.update(id, changes, actor.id);
@@ -189,6 +195,30 @@ export class ObjectiveService {
       return updated;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to change objective status');
+    }
+  }
+
+  // Soft delete, in any status, while the cycle is open. In the same transaction its
+  // key results are soft deleted and its children are unlinked; open children get
+  // needsRealignment so their owners know to align them to another parent.
+  async deleteObjective(id: string, actor: Actor): Promise<DeleteObjectiveResult> {
+    try {
+      const current = await this.getVisibleObjective(id, actor);
+      this.assertCanManage(actor, current);
+      await this.assertCycleOpen(current.cycleId);
+
+      return await db.transaction(async (tx) => {
+        const deleted = await this.objectiveRepo.softDelete(id, actor.id, tx);
+        if (!deleted) throw new Errors.NotFound('Objective not found');
+
+        const [unlinkedChildren, deletedKeyResults] = await Promise.all([
+          this.objectiveRepo.unlinkChildren(id, actor.id, tx),
+          this.keyResultRepo.softDeleteByObjectiveId(id, actor.id, tx),
+        ]);
+        return { id, unlinkedChildren, deletedKeyResults };
+      });
+    } catch (error: unknown) {
+      throw this.toServiceError(error, 'Failed to delete objective');
     }
   }
 

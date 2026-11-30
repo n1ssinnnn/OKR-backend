@@ -188,8 +188,8 @@ export const objective = pgTable(
       .notNull()
       .references(() => cycle.id, { onDelete: 'restrict' }),
     // Alignment: single parent → alignment forms a tree.
-    // SET NULL only fires on hard delete; soft delete / cancel of a parent
-    // is handled in the use case (flag children for re-alignment).
+    // SET NULL only fires on hard delete; on soft delete of a parent the service
+    // unlinks the children and sets needsRealignment on them.
     parentObjectiveId: text('parent_objective_id').references((): AnyPgColumn => objective.id, {
       onDelete: 'set null',
     }),
@@ -197,6 +197,10 @@ export const objective = pgTable(
     departmentId: text('department_id').references(() => department.id, {
       onDelete: 'restrict',
     }),
+
+    // True when the parent was deleted, so the owner should align it to another parent.
+    // Cleared when the parent is set again.
+    needsRealignment: boolean('needs_realignment').default(false).notNull(),
 
     title: text('title').notNull(),
     details: text('details'),
