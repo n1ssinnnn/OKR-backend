@@ -22,3 +22,6 @@ export type User = {
   banReason: string | null;
   banExpires: Date | null;
 };
+
+// The signed-in user an action is performed for, as taken from the session.
+export type Actor = Pick<User, 'id' | 'role' | 'departmentId'>;
