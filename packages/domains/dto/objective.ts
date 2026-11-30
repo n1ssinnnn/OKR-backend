@@ -12,6 +12,16 @@ export type CreateObjectiveRequest = {
   ownerId?: string;
 };
 
+// Only these fields can change; cycle, level and department are fixed once created.
+export type UpdateObjectiveRequest = {
+  title?: string;
+  // null or blank clears it
+  details?: string | null;
+  ownerId?: string;
+  // null removes the alignment
+  parentObjectiveId?: string | null;
+};
+
 export type ObjectiveFilter = {
   cycleId?: string;
   level?: ObjectiveLevel;

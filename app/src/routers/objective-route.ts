@@ -5,6 +5,7 @@ import {
   createObjectiveRequest,
   listObjectivesQuery,
   objectiveIdParams,
+  updateObjectiveRequest,
 } from '../requests/objective';
 import { objectiveService } from '../service-di';
 import { getActor, requireAuth } from '../middleware/require-auth';
@@ -55,5 +56,17 @@ export const objectiveRoute = new Elysia({
     },
     {
       body: createObjectiveRequest,
+    },
+  )
+
+  // Partial update: only the fields sent are changed
+  .patch(
+    '/:id',
+    async ({ params: { id }, body, authSession }) => {
+      return await objectiveService.updateObjective(id, body, getActor(authSession));
+    },
+    {
+      params: objectiveIdParams,
+      body: updateObjectiveRequest,
     },
   );

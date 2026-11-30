@@ -1,11 +1,20 @@
 import type { OrderingParams, PagingParams, PagingResult } from '../domains/entities/common';
 import type { CycleStatus } from '../domains/entities/cycle';
-import type { Objective, ObjectiveLevel } from '../domains/entities/objective';
+import {
+  OPEN_OBJECTIVE_STATUSES,
+  type Objective,
+  type ObjectiveLevel,
+  type ObjectiveStatus,
+} from '../domains/entities/objective';
 import type { Actor, User, UserRole } from '../domains/entities/user';
-import type { CreateObjectiveRequest, ObjectiveFilter } from '../domains/dto/objective';
+import type {
+  CreateObjectiveRequest,
+  ObjectiveFilter,
+  UpdateObjectiveRequest,
+} from '../domains/dto/objective';
 import { Errors } from '../domains/errors';
 import type { CycleRepository } from '../repositories/cycle-repo';
-import type { ObjectiveRepository } from '../repositories/objective-repo';
+import type { ObjectiveChanges, ObjectiveRepository } from '../repositories/objective-repo';
 import type { UserRepository } from '../repositories/user-repo';
 
 // Roles that see and manage objectives of every department
@@ -20,6 +29,8 @@ const PARENT_LEVEL: Record<ObjectiveLevel, ObjectiveLevel | null> = {
   department: 'company',
   individual: 'department',
 };
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // The fields that decide who may manage an objective
 type ManagedTarget = Pick<Objective, 'level' | 'departmentId' | 'ownerId'>;
@@ -96,6 +107,57 @@ export class ObjectiveService {
       );
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to create objective');
+    }
+  }
+
+  // Edit title, details, owner or alignment of a draft/active objective in an open cycle.
+  // The actor must be allowed to manage the objective both before and after the change,
+  // so e.g. an employee cannot hand their objective to a colleague.
+  async updateObjective(
+    id: string,
+    input: UpdateObjectiveRequest,
+    actor: Actor,
+  ): Promise<Objective> {
+    try {
+      const current = await this.getVisibleObjective(id, actor);
+      this.assertCanManage(actor, current);
+      this.assertOpen(current.status);
+      await this.assertCycleOpen(current.cycleId);
+
+      const changes: ObjectiveChanges = {};
+      if (input.title !== undefined) changes.title = input.title.trim();
+      if (input.details !== undefined) changes.details = input.details?.trim() || null;
+
+      if (input.ownerId !== undefined) {
+        const ownerId = input.ownerId.trim();
+        const owner = await this.userRepo.findById(ownerId);
+        if (!owner) throw new Errors.NotFound(`Owner not found: ${ownerId}`);
+        if (current.departmentId !== null && owner.departmentId !== current.departmentId) {
+          throw new Errors.BadRequest('The owner must belong to the objective department');
+        }
+        this.assertCanManage(actor, { ...current, ownerId });
+        changes.ownerId = ownerId;
+      }
+
+      if (input.parentObjectiveId !== undefined) {
+        const parentObjectiveId = input.parentObjectiveId?.trim() || null;
+        await this.assertValidParent(parentObjectiveId, current);
+        changes.parentObjectiveId = parentObjectiveId;
+      }
+
+      const updated = await this.objectiveRepo.update(id, changes, actor.id);
+      if (!updated) {
+        throw new Errors.Conflict('Objective was changed meanwhile; reload it and try again');
+      }
+      return updated;
+    } catch (error: unknown) {
+      throw this.toServiceError(error, 'Failed to update objective');
+    }
+  }
+
+  private assertOpen(status: ObjectiveStatus): void {
+    if (!(OPEN_OBJECTIVE_STATUSES as readonly ObjectiveStatus[]).includes(status)) {
+      throw new Errors.Conflict(`Objective is ${status} and can no longer be changed`);
     }
   }
 
@@ -199,7 +261,7 @@ export class ObjectiveService {
     }
     if (parent.level !== expectedLevel) {
       throw new Errors.BadRequest(
-        `A ${child.level} objective must align to a ${expectedLevel} objective`,
+        `${capitalize(child.level)} objectives must align to a ${expectedLevel} objective`,
       );
     }
     if (expectedLevel === 'department' && parent.departmentId !== child.departmentId) {

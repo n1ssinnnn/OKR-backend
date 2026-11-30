@@ -23,6 +23,18 @@ export const listObjectivesQuery = t.Composite([
   }),
 ]);
 
+export const updateObjectiveRequest = t.Object(
+  {
+    title: t.Optional(requiredText),
+    // null or blank clears it
+    details: t.Optional(t.Nullable(t.String())),
+    ownerId: t.Optional(requiredText),
+    // null removes the alignment
+    parentObjectiveId: t.Optional(t.Nullable(t.String())),
+  },
+  { minProperties: 1 },
+);
+
 export const createObjectiveRequest = t.Object({
   cycleId: requiredText,
   level: t.UnionEnum(OBJECTIVE_LEVELS),

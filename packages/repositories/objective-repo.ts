@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, isNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 import { db, type DbOrTx } from '@db';
 import { objective } from '@db/schema';
-import type { Objective, ObjectiveLevel } from '@entities/objective';
+import { OPEN_OBJECTIVE_STATUSES, type Objective, type ObjectiveLevel } from '@entities/objective';
 import {
   ORDER_DIRECTION,
   type OrderingParams,
@@ -25,6 +25,10 @@ export type NewObjective = {
   level: ObjectiveLevel;
   ownerId: string;
 };
+
+export type ObjectiveChanges = Partial<
+  Pick<Objective, 'title' | 'details' | 'ownerId' | 'parentObjectiveId'>
+>;
 
 export type ObjectiveListFilter = ObjectiveFilter & {
   // When set, only company objectives and objectives of this department are returned.
@@ -81,6 +85,26 @@ export class ObjectiveRepository {
     }
 
     return this.mapToEntity(row);
+  }
+
+  // Update an objective that is not deleted and still draft/active.
+  // Returns null (and changes nothing) otherwise, e.g. when it was completed or
+  // cancelled after the service checked it. The service decides which error to report.
+  async update(
+    id: string,
+    changes: ObjectiveChanges,
+    updatedBy: string,
+    executor: DbOrTx = db,
+  ): Promise<Objective | null> {
+    const [row] = await executor
+      .update(objective)
+      .set({ ...changes, updatedBy })
+      .where(
+        and(eq(objective.id, id), notDeleted, inArray(objective.status, OPEN_OBJECTIVE_STATUSES)),
+      )
+      .returning();
+
+    return row ? this.mapToEntity(row) : null;
   }
 
   // Find by ID (not deleted)
