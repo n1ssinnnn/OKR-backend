@@ -5,12 +5,12 @@ import type { User } from "../domains/entities/user";
 import type { CreateUserRequest } from "../domains/dto/user";
 import { count, eq, inArray } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
-import { buildPagingResult } from "../domains/helper/paging";
+import { buildPagingResult } from '../domains/helper/paging';
 
-type UserQueryRow = typeof Schema.user.$inferSelect
+type UserQueryRow = typeof Schema.user.$inferSelect;
 
 export type NewUserWithCredential = CreateUserRequest & {
-    passwordHash: string;
+  passwordHash: string;
 };
 
 export class UserRepository {
@@ -58,11 +58,14 @@ export class UserRepository {
             where: (user, { and, eq }) => and(eq(user.email, email), eq(user.isActive, true)),
         });
 
-        if (!row) {
-            return null;
-        }
+  // Find by email
+  async findByEmail(email: string): Promise<User | null> {
+    const row = await db.query.user.findFirst({
+      where: (user, { eq }) => eq(user.email, email),
+    });
 
-        return this.mapToEntity(row as UserQueryRow);
+    if (!row) {
+      return null;
     }
 
     // Find All

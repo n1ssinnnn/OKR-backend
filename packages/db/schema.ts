@@ -13,7 +13,10 @@ import {
   check,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { UserRole } from '../domains/entities/user';
+import type { UserRole } from '@entities/user';
+import { CYCLE_STATUSES, CYCLE_TYPES } from '@entities/cycle';
+import { OBJECTIVE_LEVELS, OBJECTIVE_STATUSES } from '@entities/objective';
+import { METRIC_TYPES, KEY_RESULT_STATUSES, KEY_RESULT_HEALTHS } from '@entities/key-result';
 
 /* ============================================================
  * Auth / organization
@@ -122,47 +125,21 @@ export const verification = pgTable(
  * OKR enums
  * ============================================================ */
 
-export const cycleStatusEnum = pgEnum('cycle_status', [
-  'planning',
-  'active',
-  'closed',
-]);
-export const cycleTypeEnum = pgEnum('cycle_type', [
-  'quarterly',
-  'annual',
-  'custom',
-]);
+export const cycleStatusEnum = pgEnum('cycle_status', CYCLE_STATUSES);
+export const cycleTypeEnum = pgEnum('cycle_type', CYCLE_TYPES);
 
-export const objectiveLevelEnum = pgEnum('objective_level', [
-  'company',
-  'department',
-  'individual',
-]);
-export const objectiveStatusEnum = pgEnum('objective_status', [
-  'draft',
-  'active',
-  'completed',
-  'cancelled',
-]);
+export const objectiveLevelEnum = pgEnum('objective_level', OBJECTIVE_LEVELS);
+export const objectiveStatusEnum = pgEnum(
+  'objective_status',
+  OBJECTIVE_STATUSES,
+);
 
 // Yes/no key results are modelled as `number` 0 → 1 (or split into countable milestones).
-export const metricTypeEnum = pgEnum('metric_type', [
-  'number',
-  'percentage',
-  'currency',
-]);
+export const metricTypeEnum = pgEnum('metric_type', METRIC_TYPES);
 // Lifecycle of a key result (is it still being worked on?).
-export const keyResultStatusEnum = pgEnum('key_result_status', [
-  'active',
-  'done',
-  'cancelled',
-]);
+export const keyResultStatusEnum = pgEnum('key_result_status', KEY_RESULT_STATUSES);
 // Health of a key result (is it likely to hit the target?). Independent of status.
-export const keyResultHealthEnum = pgEnum('key_result_health', [
-  'on_track',
-  'at_risk',
-  'off_track',
-]);
+export const keyResultHealthEnum = pgEnum('key_result_health', KEY_RESULT_HEALTHS);
 
 /* ============================================================
  * OKR tables
