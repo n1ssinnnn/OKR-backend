@@ -16,8 +16,7 @@ export type PagingResult<T> = {
   totalPages: number;
 };
 
-export type OrderDirection =
-  (typeof ORDER_DIRECTION)[keyof typeof ORDER_DIRECTION];
+export type OrderDirection = (typeof ORDER_DIRECTION)[keyof typeof ORDER_DIRECTION];
 
 export type OrderingParams<T> = {
   orderBy: keyof T;

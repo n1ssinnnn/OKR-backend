@@ -110,11 +110,11 @@ These commands use `DATABASE_URL` from `.env`. The migration, seed and create-ad
 
 Users cannot sign up by themselves. Accounts are created in one of three ways:
 
-| Who | How |
-| --- | --- |
-| First admin | `bun run db:create-admin:local` or `bun run db:create-admin:supabase` (see above). |
-| Admin, one user | `POST /api/v1/user` with `firstName`, `lastName`, `email`, `role`, `departmentId`, `positionId`. |
-| Admin, many users | `POST /api/v1/user/import` with a `.xlsx` file in the multipart field `file`. |
+| Who               | How                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| First admin       | `bun run db:create-admin:local` or `bun run db:create-admin:supabase` (see above).               |
+| Admin, one user   | `POST /api/v1/user` with `firstName`, `lastName`, `email`, `role`, `departmentId`, `positionId`. |
+| Admin, many users | `POST /api/v1/user/import` with a `.xlsx` file in the multipart field `file`.                    |
 
 Both admin endpoints generate a random temporary password for each new user and return it **once** in the response; only its hash is stored. Give it to the user so they can sign in with `POST /api/v1/auth/sign-in`.
 
@@ -124,9 +124,9 @@ Both admin endpoints generate a random temporary password for each new user and 
 
 The first worksheet is read. Row 1 must contain these column headers (any order; other columns are ignored):
 
-| firstName | lastName | email | role | department | position |
-| --- | --- | --- | --- | --- | --- |
-| Somchai | Jaidee | somchai@example.com | executive | Marketing | Marketing Manager |
+| firstName | lastName | email               | role      | department | position          |
+| --------- | -------- | ------------------- | --------- | ---------- | ----------------- |
+| Somchai   | Jaidee   | somchai@example.com | executive | Marketing  | Marketing Manager |
 
 - `department` and `position` are **names**, matched case-insensitively. The position must belong to that department.
 - Every field is required. Emails must be unique within the file and must not already exist.
@@ -135,21 +135,21 @@ The first worksheet is read. Row 1 must contain these column headers (any order;
 
 ## Database and migration scripts
 
-| Script | What it does |
-| --- | --- |
-| `bun run db:local:up` | Starts the local PostgreSQL container. |
-| `bun run db:local:down` | Stops the local container; keeps its data volume. |
-| `bun run db:migrate:local` | Applies migrations to the database in `.env.local`. |
-| `bun run db:migrate:supabase` | Applies migrations to the database in `.env` (Supabase). |
-| `bun run db:seed:local` | Inserts initial departments and positions into the database in `.env.local`. |
-| `bun run db:seed:supabase` | Inserts initial departments and positions into the database in `.env` (Supabase). |
-| `bun run db:create-admin:local …` | Creates an admin account in the database in `.env.local`. |
-| `bun run db:create-admin:supabase …` | Creates an admin account in the database in `.env` (Supabase). |
-| `bun run db:studio:local` | Opens Drizzle Studio connected to the local database. |
-| `bun run db:studio:supabase` | Opens Drizzle Studio connected to Supabase. |
-| `bun run dev:local` | Starts the API with `.env.local`. |
-| `bun run dev` | Starts the API with `.env`. |
-| `name=add_example bun run generate` | Generates a migration from the Drizzle schema; it does not apply it to a database. |
+| Script                               | What it does                                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `bun run db:local:up`                | Starts the local PostgreSQL container.                                             |
+| `bun run db:local:down`              | Stops the local container; keeps its data volume.                                  |
+| `bun run db:migrate:local`           | Applies migrations to the database in `.env.local`.                                |
+| `bun run db:migrate:supabase`        | Applies migrations to the database in `.env` (Supabase).                           |
+| `bun run db:seed:local`              | Inserts initial departments and positions into the database in `.env.local`.       |
+| `bun run db:seed:supabase`           | Inserts initial departments and positions into the database in `.env` (Supabase).  |
+| `bun run db:create-admin:local …`    | Creates an admin account in the database in `.env.local`.                          |
+| `bun run db:create-admin:supabase …` | Creates an admin account in the database in `.env` (Supabase).                     |
+| `bun run db:studio:local`            | Opens Drizzle Studio connected to the local database.                              |
+| `bun run db:studio:supabase`         | Opens Drizzle Studio connected to Supabase.                                        |
+| `bun run dev:local`                  | Starts the API with `.env.local`.                                                  |
+| `bun run dev`                        | Starts the API with `.env`.                                                        |
+| `name=add_example bun run generate`  | Generates a migration from the Drizzle schema; it does not apply it to a database. |
 
 Generated migration files are stored in `supabase/migrations/`. To apply one, run the matching `db:migrate:*` command.
 Run the matching `db:seed:*` command after migrating to insert the initial departments and positions. The seed is safe to rerun and generates IDs with CUID2.

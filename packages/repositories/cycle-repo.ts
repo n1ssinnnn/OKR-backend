@@ -113,10 +113,8 @@ export class CycleRepository {
     const where = and(...conditions);
 
     const column =
-      SORTABLE_COLUMNS[ordering.orderBy as keyof typeof SORTABLE_COLUMNS] ??
-      cycle.createdAt;
-    const direction =
-      ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
+      SORTABLE_COLUMNS[ordering.orderBy as keyof typeof SORTABLE_COLUMNS] ?? cycle.createdAt;
+    const direction = ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
 
     const [rows, countResult] = await Promise.all([
       executor
@@ -143,11 +141,7 @@ export class CycleRepository {
   // or isn't in 'planning'. The service decides which error to report.
   // Always atomic on its own: with the root `db` it opens a transaction, and
   // with a caller's `tx` it runs as a savepoint inside that transaction.
-  async activate(
-    id: string,
-    actorId: string,
-    executor: DbOrTx = db,
-  ): Promise<Cycle | null> {
+  async activate(id: string, actorId: string, executor: DbOrTx = db): Promise<Cycle | null> {
     return executor.transaction(async (tx) => {
       // Lock the target row so a concurrent activate/delete can't change it under us
       const [target] = await tx

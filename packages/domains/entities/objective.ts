@@ -1,15 +1,6 @@
-export const OBJECTIVE_LEVELS = [
-  'company',
-  'department',
-  'individual',
-] as const;
+export const OBJECTIVE_LEVELS = ['company', 'department', 'individual'] as const;
 
-export const OBJECTIVE_STATUSES = [
-  'draft',
-  'active',
-  'completed',
-  'cancelled',
-] as const;
+export const OBJECTIVE_STATUSES = ['draft', 'active', 'completed', 'cancelled'] as const;
 
 export type ObjectiveLevel = (typeof OBJECTIVE_LEVELS)[number];
 

@@ -15,13 +15,13 @@ export type CreateUserRequest = {
 };
 
 export type UpdateUserRequest = {
-    departmentId: string;
-    positionId: string;
-    role: UserRole;
+  departmentId: string;
+  positionId: string;
+  role: UserRole;
 };
 
 export type UpdateUserRoleRequest = {
-    role: UserRole;
+  role: UserRole;
 };
 
 // Returned once to the admin; the password is stored only as a hash.
@@ -36,10 +36,7 @@ export type ImportUsersResult = {
 };
 
 // One row of the import file: department and position are given by name, not id
-export type ExcelUserRow = Omit<
-  CreateUserRequest,
-  'departmentId' | 'positionId'
-> & {
+export type ExcelUserRow = Omit<CreateUserRequest, 'departmentId' | 'positionId'> & {
   department: string;
   position: string;
 };
