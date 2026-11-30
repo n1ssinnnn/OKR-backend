@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, isNull, ne, type SQL } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
-import { db } from '@db';
+import { db, type DbOrTx } from '@db';
 import { cycle } from '@db/schema';
 import type { Cycle, CycleStatus } from '@entities/cycle';
 import {
@@ -10,6 +10,7 @@ import {
   type PagingResult,
 } from '@entities/common';
 import type { CreateCycleRequest } from '../domains/dto/cycle';
+import { Errors } from '../domains/errors';
 import { buildPagingResult } from '../domains/helper/paging';
 
 type CycleRow = typeof cycle.$inferSelect;
@@ -32,8 +33,10 @@ const SORTABLE_COLUMNS = {
 // Every read ignores soft-deleted cycles.
 const notDeleted = isNull(cycle.deletedAt);
 
+// Every method takes an optional `executor` (default: the root `db`). Pass the
+// `tx` from a service-level `db.transaction(...)` to run the call inside it.
 export class CycleRepository {
-  mapToEntity(row: CycleRow): Cycle {
+  private mapToEntity(row: CycleRow): Cycle {
     return {
       id: row.id,
       name: row.name,
@@ -52,8 +55,12 @@ export class CycleRepository {
 
   // Create a cycle. It always starts as 'planning' (column default);
   // use `activate` to make it the active cycle.
-  async create(input: CreateCycleRequest, createdBy: string): Promise<Cycle> {
-    const [row] = await db
+  async create(
+    input: CreateCycleRequest,
+    createdBy: string,
+    executor: DbOrTx = db,
+  ): Promise<Cycle> {
+    const [row] = await executor
       .insert(cycle)
       .values({
         id: createId(),
@@ -65,12 +72,16 @@ export class CycleRepository {
       })
       .returning();
 
-    return this.mapToEntity(row!);
+    if (!row) {
+      throw new Errors.InternalServerError('Failed to create cycle');
+    }
+
+    return this.mapToEntity(row);
   }
 
   // Find by ID (not deleted)
-  async findById(id: string): Promise<Cycle | null> {
-    const [row] = await db
+  async findById(id: string, executor: DbOrTx = db): Promise<Cycle | null> {
+    const [row] = await executor
       .select()
       .from(cycle)
       .where(and(eq(cycle.id, id), notDeleted))
@@ -80,8 +91,8 @@ export class CycleRepository {
   }
 
   // The current active cycle, if any (at most one, enforced by cycle_single_active_idx)
-  async findActive(): Promise<Cycle | null> {
-    const [row] = await db
+  async findActive(executor: DbOrTx = db): Promise<Cycle | null> {
+    const [row] = await executor
       .select()
       .from(cycle)
       .where(and(eq(cycle.status, 'active'), notDeleted))
@@ -95,6 +106,7 @@ export class CycleRepository {
     paging: PagingParams,
     ordering: OrderingParams<Cycle>,
     filter: CycleFilter = {},
+    executor: DbOrTx = db,
   ): Promise<PagingResult<Cycle>> {
     const conditions: SQL[] = [notDeleted];
     if (filter.status) conditions.push(eq(cycle.status, filter.status));
@@ -105,7 +117,7 @@ export class CycleRepository {
     const direction = ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
 
     const [rows, countResult] = await Promise.all([
-      db
+      executor
         .select()
         .from(cycle)
         .where(where)
@@ -113,7 +125,7 @@ export class CycleRepository {
         .orderBy(direction(column), asc(cycle.id))
         .limit(paging.perPage)
         .offset((paging.page - 1) * paging.perPage),
-      db.select({ total: count() }).from(cycle).where(where),
+      executor.select({ total: count() }).from(cycle).where(where),
     ]);
 
     return buildPagingResult(
@@ -127,8 +139,10 @@ export class CycleRepository {
   // in the same transaction.
   // Returns null (and changes nothing) if the cycle doesn't exist, is deleted,
   // or isn't in 'planning'. The service decides which error to report.
-  async activate(id: string, actorId: string): Promise<Cycle | null> {
-    return db.transaction(async (tx) => {
+  // Always atomic on its own: with the root `db` it opens a transaction, and
+  // with a caller's `tx` it runs as a savepoint inside that transaction.
+  async activate(id: string, actorId: string, executor: DbOrTx = db): Promise<Cycle | null> {
+    return executor.transaction(async (tx) => {
       // Lock the target row so a concurrent activate/delete can't change it under us
       const [target] = await tx
         .select({ status: cycle.status })
@@ -151,7 +165,11 @@ export class CycleRepository {
         .where(eq(cycle.id, id))
         .returning();
 
-      return this.mapToEntity(activated!);
+      if (!activated) {
+        throw new Errors.InternalServerError('Failed to activate cycle');
+      }
+
+      return this.mapToEntity(activated);
     });
   }
 }
