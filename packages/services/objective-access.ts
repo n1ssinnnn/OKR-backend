@@ -1,4 +1,5 @@
 import type { Objective } from '../domains/entities/objective';
+import type { KeyResult } from '../domains/entities/key-result';
 import type { Actor, UserRole } from '../domains/entities/user';
 import { Errors } from '../domains/errors';
 
@@ -54,5 +55,23 @@ export const assertCanManageObjective = (actor: Actor, target: ManagedTarget): v
       : '';
   throw new Errors.Forbidden(
     `You do not have permission to manage this ${target.level} objective${hint}`,
+  );
+};
+
+// Check-ins: the key result's owner, or anyone who may manage its objective
+export const canCheckIn = (
+  actor: Actor,
+  objective: ManagedTarget,
+  keyResult: Pick<KeyResult, 'ownerId'>,
+): boolean => keyResult.ownerId === actor.id || canManageObjective(actor, objective);
+
+export const assertCanCheckIn = (
+  actor: Actor,
+  objective: ManagedTarget,
+  keyResult: Pick<KeyResult, 'ownerId'>,
+): void => {
+  if (canCheckIn(actor, objective, keyResult)) return;
+  throw new Errors.Forbidden(
+    'Only the key result owner or people who manage its objective can check in',
   );
 };

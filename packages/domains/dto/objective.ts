@@ -1,3 +1,4 @@
+import type { KeyResult } from '@entities/key-result';
 import type { Objective, ObjectiveLevel, ObjectiveStatus } from '@entities/objective';
 
 export type CreateObjectiveRequest = {
@@ -41,4 +42,13 @@ export type DeleteObjectiveResult = {
   // Children whose alignment was removed; open ones are flagged with needsRealignment
   unlinkedChildren: UnlinkedChildObjective[];
   deletedKeyResults: number;
+};
+
+// GET /objective/:id: the objective with its key results (not deleted, oldest first)
+export type ObjectiveDetail = Objective & {
+  keyResults: KeyResult[];
+  // Sum of the weights (%) of key results that are not cancelled
+  totalWeight: number;
+  // totalWeight is exactly 100; required before the objective can be activated
+  weightsBalanced: boolean;
 };

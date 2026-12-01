@@ -20,7 +20,7 @@ All scripts are run from the repo root with `bun run <script>`. The suffix decid
 
 - `format` / `format:check` — Prettier (config in `.prettierrc`: single quotes, semicolons, 2-space indent, width 100; migrations and lockfiles ignored via `.prettierignore`)
 
-There are no test or lint scripts configured. OpenAPI docs are served by `@elysia/openapi` (default path `/openapi`).
+`test` runs `bun test`; unit tests live in `__tests__/` folders next to the code they test (e.g. `packages/services/__tests__/`). There is no lint script. OpenAPI docs are served by `@elysia/openapi` (default path `/openapi`).
 
 ## Layout and architecture
 
@@ -37,6 +37,7 @@ Request flow: **router → service → repository → Drizzle**.
 - `packages/domains/` — `entities/` (domain types, paging/ordering types), `dto/`, `errors/` (`ApiError` subclasses carrying HTTP status + title, exported as the `Errors` namespace), `infra/config` (env vars validated with `requireEnv`; throws at import time if missing).
 - `packages/auth/auth.ts` — Better Auth config. Users are not created through Better Auth: `UserRepository.createManyWithCredentials` inserts the `user` row plus a `credential` `account` row (password hashed with `(await auth.$context).password.hash`, wired in `service-di.ts`) so they can sign in normally. User `additionalFields` (`firstName`, `lastName`, `departmentId`, `positionId`) must stay in sync with the `user` table in `packages/db/schema.ts`.
 - Objective access (`packages/services/objective-access.ts`, shared by the objective and objective comment services) is decided from the actor's role and department (`getActor(authSession)` in `require-auth.ts`), not in `permissions.ts`. Viewing: admin/executive see everything; manager/employee see company objectives plus their own department's (others → 404). Managing (create/edit/status/delete): admin everything; company = executive; department = executive or that department's manager; individual = owner or that department's manager — executives cannot manage other people's individual objectives and comment on them instead (`/objective/:id/comment`).
+- Key results (`/key-result`, `KeyResultService`) follow their objective: viewing = `canViewObjective`, managing = `canManageObjective` while the objective is draft/active and the cycle planning/active; `GET /objective/:id` embeds `keyResults`. Check-ins (`CheckInService`) are allowed for the KR owner or anyone who may manage the objective, only when objective, cycle and KR are all `active`; they are append-only. KR `weight` is a percentage: non-cancelled KR weights must total 100 to activate an objective, and `PUT /key-result/weights` rebalances them all at once. `objective.progress` is a cached weighted average of non-cancelled KRs (`Σ(p×w) ÷ Σw`), recomputed by `recalculateObjectiveProgress` in every KR/check-in transaction, which locks the objective row first, then the KR row.
 - `packages/db/schema.ts` — single Drizzle schema (Better Auth tables + `department`, `position` with relations). After changing it, run `generate` then the matching `db:migrate:*`.
 
 ## Gotchas

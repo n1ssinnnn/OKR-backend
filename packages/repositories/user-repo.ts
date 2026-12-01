@@ -1,4 +1,4 @@
-import { db } from '../db';
+import { db, type DbOrTx } from '../db';
 import { account, user, type Schema } from '../db/schema';
 import {
   ORDER_DIRECTION,
@@ -44,8 +44,8 @@ export class UserRepository {
   // so they behave as if they did not exist.
 
   // Find by ID
-  async findById(id: string): Promise<User | null> {
-    const row = await db.query.user.findFirst({
+  async findById(id: string, executor: DbOrTx = db): Promise<User | null> {
+    const row = await executor.query.user.findFirst({
       where: (user, { and, eq }) => and(eq(user.id, id), eq(user.isActive, true)),
     });
 
