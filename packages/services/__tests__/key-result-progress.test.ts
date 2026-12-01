@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { KeyResultStatus } from '../domains/entities/key-result';
+import type { KeyResultStatus } from '../../domains/entities/key-result';
 import {
   keyResultProgress,
   objectiveProgress,
@@ -7,7 +7,7 @@ import {
   toStoredWeight,
   weightAllocationError,
   weightTotal,
-} from './key-result-progress';
+} from '../key-result-progress';
 
 describe('keyResultProgress', () => {
   const kr = (startValue: number, targetValue: number, currentValue: number) => ({

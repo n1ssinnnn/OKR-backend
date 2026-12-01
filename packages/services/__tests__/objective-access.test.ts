@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { Actor } from '../domains/entities/user';
-import { canCheckIn, type ManagedTarget } from './objective-access';
+import type { Actor } from '../../domains/entities/user';
+import { canCheckIn, type ManagedTarget } from '../objective-access';
 
 describe('canCheckIn', () => {
   const departmentObjective: ManagedTarget = {

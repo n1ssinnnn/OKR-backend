@@ -20,7 +20,7 @@ All scripts are run from the repo root with `bun run <script>`. The suffix decid
 
 - `format` / `format:check` — Prettier (config in `.prettierrc`: single quotes, semicolons, 2-space indent, width 100; migrations and lockfiles ignored via `.prettierignore`)
 
-There are no test or lint scripts configured. OpenAPI docs are served by `@elysia/openapi` (default path `/openapi`).
+`test` runs `bun test`; unit tests live in `__tests__/` folders next to the code they test (e.g. `packages/services/__tests__/`). There is no lint script. OpenAPI docs are served by `@elysia/openapi` (default path `/openapi`).
 
 ## Layout and architecture
 
