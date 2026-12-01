@@ -56,10 +56,11 @@ export class ObjectiveService {
     actor: Actor,
   ): Promise<PagingResult<Objective>> {
     try {
-      return await this.objectiveRepo.findAll(paging, ordering, {
+      const result = await this.objectiveRepo.findAll(paging, ordering, {
         ...filter,
         visibleToDepartmentId: seesAllDepartments(actor) ? undefined : actor.departmentId,
       });
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get objectives');
     }
@@ -68,7 +69,8 @@ export class ObjectiveService {
   // Objectives the actor may not see get 404, so their existence is not revealed
   async getObjectiveById(id: string, actor: Actor): Promise<Objective> {
     try {
-      return await this.getVisibleObjective(id, actor);
+      const result = await this.getVisibleObjective(id, actor);
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get objective');
     }
@@ -98,7 +100,7 @@ export class ObjectiveService {
         departmentId,
       });
 
-      return await this.objectiveRepo.create(
+      const result = await this.objectiveRepo.create(
         {
           cycleId: input.cycleId,
           parentObjectiveId,
@@ -110,6 +112,7 @@ export class ObjectiveService {
         },
         actor.id,
       );
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to create objective');
     }
@@ -210,7 +213,7 @@ export class ObjectiveService {
       assertCanManageObjective(actor, current);
       await this.assertCycleOpen(current.cycleId);
 
-      return await db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx) => {
         const deleted = await this.objectiveRepo.softDelete(id, actor.id, tx);
         if (!deleted) throw new Errors.NotFound('Objective not found');
 
@@ -220,6 +223,7 @@ export class ObjectiveService {
         ]);
         return { id, unlinkedChildren, deletedKeyResults };
       });
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to delete objective');
     }

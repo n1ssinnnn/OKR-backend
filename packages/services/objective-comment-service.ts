@@ -29,7 +29,13 @@ export class ObjectiveCommentService {
   ): Promise<PagingResult<ObjectiveComment>> {
     try {
       await this.getVisibleObjective(objectiveId, actor);
-      return await this.commentRepo.findByObjectiveId(objectiveId, paging, orderDirection, filter);
+      const result = await this.commentRepo.findByObjectiveId(
+        objectiveId,
+        paging,
+        orderDirection,
+        filter,
+      );
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get comments');
     }
@@ -42,7 +48,8 @@ export class ObjectiveCommentService {
   ): Promise<ObjectiveComment> {
     try {
       await this.getVisibleObjective(objectiveId, actor);
-      return await this.commentRepo.create(objectiveId, input.body.trim(), actor.id);
+      const result = await this.commentRepo.create(objectiveId, input.body.trim(), actor.id);
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to create comment');
     }

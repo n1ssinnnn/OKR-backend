@@ -22,5 +22,6 @@ export const signOutRoute = new Elysia({
   prefix: '/auth',
   detail: { tags: ['Authentication'] },
 }).post('/sign-out', async ({ request: { headers } }) => {
-  return authService.signOut(headers);
+  const result = await authService.signOut(headers);
+  return result;
 });

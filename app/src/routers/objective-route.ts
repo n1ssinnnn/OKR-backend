@@ -47,7 +47,13 @@ export const objectiveRoute = new Elysia({
         parentObjectiveId: query.parentObjectiveId,
         needsRealignment: query.needsRealignment,
       };
-      return await objectiveService.getAllObjectives(paging, order, filter, getActor(authSession));
+      const result = await objectiveService.getAllObjectives(
+        paging,
+        order,
+        filter,
+        getActor(authSession),
+      );
+      return result;
     },
     {
       query: listObjectivesQuery,
@@ -57,7 +63,8 @@ export const objectiveRoute = new Elysia({
   .get(
     '/:id',
     async ({ params: { id }, authSession }) => {
-      return await objectiveService.getObjectiveById(id, getActor(authSession));
+      const result = await objectiveService.getObjectiveById(id, getActor(authSession));
+      return result;
     },
     {
       params: objectiveIdParams,
@@ -80,7 +87,8 @@ export const objectiveRoute = new Elysia({
   .put(
     '/:id',
     async ({ params: { id }, body, authSession }) => {
-      return await objectiveService.updateObjective(id, body, getActor(authSession));
+      const result = await objectiveService.updateObjective(id, body, getActor(authSession));
+      return result;
     },
     {
       params: objectiveIdParams,
@@ -92,7 +100,12 @@ export const objectiveRoute = new Elysia({
   .patch(
     '/:id/status',
     async ({ params: { id }, body: { status }, authSession }) => {
-      return await objectiveService.changeObjectiveStatus(id, status, getActor(authSession));
+      const result = await objectiveService.changeObjectiveStatus(
+        id,
+        status,
+        getActor(authSession),
+      );
+      return result;
     },
     {
       params: objectiveIdParams,
@@ -105,13 +118,14 @@ export const objectiveRoute = new Elysia({
     '/:id/comment',
     async ({ params: { id }, query, authSession }) => {
       const { page, perPage, orderDirection, ...filter } = query;
-      return await objectiveCommentService.getComments(
+      const result = await objectiveCommentService.getComments(
         id,
         { page: Number(page), perPage: Number(perPage) },
         orderDirection as OrderDirection,
         filter,
         getActor(authSession),
       );
+      return result;
     },
     {
       params: objectiveIdParams,
@@ -136,7 +150,12 @@ export const objectiveRoute = new Elysia({
   .patch(
     '/:id/comment/:commentId/resolve',
     async ({ params: { id, commentId }, authSession }) => {
-      return await objectiveCommentService.resolveComment(id, commentId, getActor(authSession));
+      const result = await objectiveCommentService.resolveComment(
+        id,
+        commentId,
+        getActor(authSession),
+      );
+      return result;
     },
     {
       params: objectiveCommentParams,
@@ -147,7 +166,8 @@ export const objectiveRoute = new Elysia({
   .delete(
     '/:id',
     async ({ params: { id }, authSession }) => {
-      return await objectiveService.deleteObjective(id, getActor(authSession));
+      const result = await objectiveService.deleteObjective(id, getActor(authSession));
+      return result;
     },
     {
       params: objectiveIdParams,
