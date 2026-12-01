@@ -1,6 +1,12 @@
 import { Elysia } from 'elysia';
 import type { Objective } from '../../../packages/domains/entities/objective';
-import type { OrderDirection, OrderingParams } from '../../../packages/domains/entities/common';
+import type {
+  AllKeys,
+  OrderDirection,
+  OrderingParams,
+} from '../../../packages/domains/entities/common';
+import type { ObjectiveFilter } from '../../../packages/domains/dto/objective';
+import type { ObjectiveCommentFilter } from '../../../packages/domains/dto/objective-comment';
 import {
   createObjectiveRequest,
   listObjectivesQuery,
@@ -38,7 +44,7 @@ export const objectiveRoute = new Elysia({
         orderBy: query.orderBy as keyof Objective,
         orderDirection: query.orderDirection as OrderDirection,
       };
-      const filter = {
+      const filter: AllKeys<ObjectiveFilter> = {
         cycleId: query.cycleId,
         level: query.level,
         departmentId: query.departmentId,
@@ -117,11 +123,18 @@ export const objectiveRoute = new Elysia({
   .get(
     '/:id/comment',
     async ({ params: { id }, query, authSession }) => {
-      const { page, perPage, orderDirection, ...filter } = query;
+      const paging = {
+        page: Number(query.page),
+        perPage: Number(query.perPage),
+      };
+      const orderDirection = query.orderDirection as OrderDirection;
+      const filter: AllKeys<ObjectiveCommentFilter> = {
+        resolved: query.resolved,
+      };
       const result = await objectiveCommentService.getComments(
         id,
-        { page: Number(page), perPage: Number(perPage) },
-        orderDirection as OrderDirection,
+        paging,
+        orderDirection,
         filter,
         getActor(authSession),
       );
