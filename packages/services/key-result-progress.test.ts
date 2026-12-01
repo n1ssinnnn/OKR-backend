@@ -5,6 +5,8 @@ import {
   objectiveProgress,
   toStoredValue,
   toStoredWeight,
+  weightAllocationError,
+  weightTotal,
 } from './key-result-progress';
 
 describe('keyResultProgress', () => {
@@ -49,4 +51,57 @@ describe('storage rounding', () => {
     expect(toStoredWeight(0.001)).toBe(0);
     expect(toStoredWeight(1.239)).toBe(1.24);
   });
+});
+
+describe('weightTotal', () => {
+  const kr = (weight: number, status: KeyResultStatus = 'active') => ({ weight, status });
+
+  test('sums weights of KRs that are not cancelled', () =>
+    expect(weightTotal([kr(30), kr(45.5), kr(24.5, 'done'), kr(50, 'cancelled')])).toBe(100));
+  test('avoids float drift (0.1 + 0.2 style)', () =>
+    expect(weightTotal([kr(33.33), kr(33.33), kr(33.34)])).toBe(100));
+  test('no KRs → 0', () => expect(weightTotal([])).toBe(0));
+});
+
+describe('weightAllocationError', () => {
+  const current = [
+    { id: 'a', status: 'active' as const },
+    { id: 'b', status: 'done' as const },
+    { id: 'c', status: 'cancelled' as const },
+  ];
+
+  test('valid allocation → null', () =>
+    expect(
+      weightAllocationError(current, [
+        { keyResultId: 'a', weight: 60 },
+        { keyResultId: 'b', weight: 40 },
+      ]),
+    ).toBeNull());
+  test('total must be 100', () =>
+    expect(
+      weightAllocationError(current, [
+        { keyResultId: 'a', weight: 60 },
+        { keyResultId: 'b', weight: 30 },
+      ]),
+    ).toBe('Weights must total 100; they total 90'));
+  test('every KR that is not cancelled must be listed', () =>
+    expect(weightAllocationError(current, [{ keyResultId: 'a', weight: 100 }])).toBe(
+      'Missing weight for key result(s): b',
+    ));
+  test('cancelled or unknown KRs are rejected', () =>
+    expect(
+      weightAllocationError(current, [
+        { keyResultId: 'a', weight: 50 },
+        { keyResultId: 'b', weight: 40 },
+        { keyResultId: 'c', weight: 10 },
+      ]),
+    ).toBe('Not an active or done key result of this objective: c'));
+  test('duplicates are rejected', () =>
+    expect(
+      weightAllocationError(current, [
+        { keyResultId: 'a', weight: 50 },
+        { keyResultId: 'a', weight: 10 },
+        { keyResultId: 'b', weight: 40 },
+      ]),
+    ).toBe('Key result listed more than once: a'));
 });

@@ -10,8 +10,8 @@ const requiredText = t.String({ minLength: 1, pattern: '\\S' }); // not empty or
 
 // Bounds of the numeric(14, 4) columns
 const value = t.Number({ minimum: -9999999999, maximum: 9999999999 });
-// Bounds of the numeric(5, 2) weight column
-const weight = t.Number({ exclusiveMinimum: 0, maximum: 999.99 });
+// Percentage of the objective's score (numeric(5, 2) column)
+const weight = t.Number({ exclusiveMinimum: 0, maximum: 100 });
 
 export const keyResultIdParams = t.Object({ id: t.String() });
 
@@ -24,8 +24,8 @@ export const createKeyResultRequest = t.Object({
   // Defaults to 0
   startValue: t.Optional(value),
   targetValue: value,
-  // Defaults to 1
-  weight: t.Optional(weight),
+  // Percentage; the objective's weights must total 100 to activate it
+  weight,
   // Defaults to the objective's owner
   ownerId: t.Optional(t.String()),
 });
@@ -42,6 +42,12 @@ export const updateKeyResultRequest = t.Object({
   targetValue: value,
   weight,
   ownerId: requiredText,
+});
+
+// Every key result of the objective that is not cancelled, exactly once, totalling 100
+export const reallocateWeightsRequest = t.Object({
+  objectiveId: requiredText,
+  weights: t.Array(t.Object({ keyResultId: requiredText, weight }), { minItems: 1 }),
 });
 
 export const changeKeyResultStatusRequest = t.Object({

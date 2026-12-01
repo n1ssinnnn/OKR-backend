@@ -45,4 +45,10 @@ export type DeleteObjectiveResult = {
 };
 
 // GET /objective/:id: the objective with its key results (not deleted, oldest first)
-export type ObjectiveDetail = Objective & { keyResults: KeyResult[] };
+export type ObjectiveDetail = Objective & {
+  keyResults: KeyResult[];
+  // Sum of the weights (%) of key results that are not cancelled
+  totalWeight: number;
+  // totalWeight is exactly 100; required before the objective can be activated
+  weightsBalanced: boolean;
+};

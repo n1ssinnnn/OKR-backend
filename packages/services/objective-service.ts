@@ -27,6 +27,7 @@ import {
   seesAllDepartments,
   type ManagedTarget,
 } from './objective-access';
+import { weightTotal } from './key-result-progress';
 
 // Strict alignment tree: individual → department → company
 const PARENT_LEVEL: Record<ObjectiveLevel, ObjectiveLevel | null> = {
@@ -70,7 +71,8 @@ export class ObjectiveService {
     try {
       const objective = await this.getVisibleObjective(id, actor);
       const keyResults = await this.keyResultRepo.findByObjectiveId(id);
-      return { ...objective, keyResults };
+      const totalWeight = weightTotal(keyResults);
+      return { ...objective, keyResults, totalWeight, weightsBalanced: totalWeight === 100 };
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get objective');
     }
@@ -169,7 +171,8 @@ export class ObjectiveService {
   }
 
   // Forward-only status changes (see OBJECTIVE_STATUS_TRANSITIONS), by whoever may
-  // manage the objective, while its cycle is open. Activating also needs an active cycle.
+  // manage the objective, while its cycle is open. Activating also needs an active cycle
+  // and key result weights totalling 100.
   async changeObjectiveStatus(
     id: string,
     status: ObjectiveStatus,
@@ -192,6 +195,14 @@ export class ObjectiveService {
         throw new Errors.Conflict(
           `Cycle is ${cycle.status}; objectives can be activated once the cycle is active`,
         );
+      }
+      if (status === 'active') {
+        const totalWeight = weightTotal(await this.keyResultRepo.findByObjectiveId(id));
+        if (totalWeight !== 100) {
+          throw new Errors.Conflict(
+            `Key result weights must total 100 before activating; they total ${totalWeight}`,
+          );
+        }
       }
 
       const updated = await this.objectiveRepo.updateStatus(id, current.status, status, actor.id);

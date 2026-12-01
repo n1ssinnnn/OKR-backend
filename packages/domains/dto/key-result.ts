@@ -14,7 +14,8 @@ export type CreateKeyResultRequest = {
   // Defaults to 0; currentValue starts here
   startValue?: number;
   targetValue: number;
-  weight?: number;
+  // Percentage of the objective's score; the objective's weights must total 100 to activate it
+  weight: number;
   // Defaults to the objective's owner
   ownerId?: string;
 };
@@ -45,6 +46,19 @@ export type CreateCheckInRequest = {
 export type CheckInResult = {
   checkIn: KeyResultCheckIn;
   keyResult: KeyResult;
+  objectiveProgress: number;
+};
+
+// PUT /key-result/weights: every key result of the objective that is not cancelled,
+// with new weights totalling 100
+export type ReallocateWeightsRequest = {
+  objectiveId: string;
+  weights: { keyResultId: string; weight: number }[];
+};
+
+export type ReallocateWeightsResult = {
+  objectiveId: string;
+  keyResults: KeyResult[];
   objectiveProgress: number;
 };
 

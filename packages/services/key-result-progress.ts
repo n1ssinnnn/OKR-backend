@@ -41,6 +41,43 @@ export const objectiveProgress = (
   return round2(weighted / totalWeight);
 };
 
+// Weights are percentages: the KRs of an objective that are not cancelled should total 100.
+// Summed in hundredths (the column keeps 2 decimals) so 33.33 + 33.33 + 33.34 is exactly 100.
+export const weightTotal = (krs: Pick<KeyResult, 'weight' | 'status'>[]): number =>
+  krs
+    .filter((kr) => kr.status !== 'cancelled')
+    .reduce((cents, kr) => cents + Math.round(kr.weight * 100), 0) / 100;
+
+export type WeightAllocation = { keyResultId: string; weight: number };
+
+// Checks a full re-allocation of an objective's weights: every KR that is not cancelled
+// listed exactly once, nothing else, totalling 100. Returns the problem, or null when valid.
+export const weightAllocationError = (
+  current: Pick<KeyResult, 'id' | 'status'>[],
+  requested: WeightAllocation[],
+): string | null => {
+  const counted = new Set(current.filter((kr) => kr.status !== 'cancelled').map((kr) => kr.id));
+  const seen = new Set<string>();
+
+  const duplicates = requested.filter((r) => seen.size === seen.add(r.keyResultId).size);
+  if (duplicates.length) {
+    return `Key result listed more than once: ${[...new Set(duplicates.map((r) => r.keyResultId))].join(', ')}`;
+  }
+  const unknown = requested.filter((r) => !counted.has(r.keyResultId));
+  if (unknown.length) {
+    return `Not an active or done key result of this objective: ${unknown.map((r) => r.keyResultId).join(', ')}`;
+  }
+  const missing = [...counted].filter((id) => !seen.has(id));
+  if (missing.length) {
+    return `Missing weight for key result(s): ${missing.join(', ')}`;
+  }
+  const total = weightTotal(requested.map((r) => ({ weight: r.weight, status: 'active' })));
+  if (total !== 100) {
+    return `Weights must total 100; they total ${total}`;
+  }
+  return null;
+};
+
 // Recompute and store the objective's progress from its key results. Call it inside the
 // transaction that changed a key result, after locking the objective row.
 export const recalculateObjectiveProgress = async (

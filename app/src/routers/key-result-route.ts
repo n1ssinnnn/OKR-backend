@@ -6,6 +6,7 @@ import {
   createKeyResultRequest,
   keyResultIdParams,
   listCheckInsQuery,
+  reallocateWeightsRequest,
   updateKeyResultRequest,
 } from '../requests/key-result';
 import { checkInService, keyResultService } from '../service-di';
@@ -31,6 +32,18 @@ export const keyResultRoute = new Elysia({
     },
     {
       body: createKeyResultRequest,
+    },
+  )
+
+  // Rebalance the weights of all the objective's key results at once (must total 100)
+  .put(
+    '/weights',
+    async ({ body, authSession }) => {
+      const result = await keyResultService.reallocateWeights(body, getActor(authSession));
+      return result;
+    },
+    {
+      body: reallocateWeightsRequest,
     },
   )
 

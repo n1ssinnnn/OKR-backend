@@ -11,6 +11,8 @@ import type { Actor } from '../domains/entities/user';
 import type {
   CreateKeyResultRequest,
   DeleteKeyResultResult,
+  ReallocateWeightsRequest,
+  ReallocateWeightsResult,
   UpdateKeyResultRequest,
 } from '../domains/dto/key-result';
 import { Errors } from '../domains/errors';
@@ -19,7 +21,12 @@ import type { KeyResultCheckInRepository } from '../repositories/key-result-chec
 import type { KeyResultRepository } from '../repositories/key-result-repo';
 import type { ObjectiveRepository } from '../repositories/objective-repo';
 import type { UserRepository } from '../repositories/user-repo';
-import { recalculateObjectiveProgress, toStoredValue, toStoredWeight } from './key-result-progress';
+import {
+  recalculateObjectiveProgress,
+  toStoredValue,
+  toStoredWeight,
+  weightAllocationError,
+} from './key-result-progress';
 import { assertCanManageObjective, canViewObjective } from './objective-access';
 
 // Key results are managed by whoever may manage their objective (see objective-access).
@@ -57,7 +64,7 @@ export class KeyResultService {
         const { startValue, targetValue, weight } = this.toStoredMeasurement(
           input.startValue ?? 0,
           input.targetValue,
-          input.weight ?? 1,
+          input.weight,
         );
         const ownerId = await this.resolveOwner(
           input.ownerId?.trim() || objective.ownerId,
@@ -197,6 +204,46 @@ export class KeyResultService {
       return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to change key result status');
+    }
+  }
+
+  // Replace the weights of all the objective's key results that are not cancelled at once,
+  // so they can be rebalanced to 100 (also while the objective is active)
+  async reallocateWeights(
+    input: ReallocateWeightsRequest,
+    actor: Actor,
+  ): Promise<ReallocateWeightsResult> {
+    try {
+      const result = await db.transaction(async (tx) => {
+        const objective = await this.lockVisibleObjective(input.objectiveId, actor, tx);
+        await this.assertCanChange(objective, actor, tx);
+
+        const weights = input.weights.map((w) => ({
+          keyResultId: w.keyResultId,
+          weight: toStoredWeight(w.weight),
+        }));
+        if (weights.some((w) => w.weight <= 0)) {
+          throw new Errors.BadRequest('weight must be at least 0.01');
+        }
+        const current = await this.keyResultRepo.findByObjectiveId(objective.id, tx);
+        const problem = weightAllocationError(current, weights);
+        if (problem) throw new Errors.BadRequest(problem);
+
+        for (const w of weights) {
+          await this.keyResultRepo.updateWeight(w.keyResultId, w.weight, actor.id, tx);
+        }
+        const objectiveProgress = await recalculateObjectiveProgress(
+          objective.id,
+          this.keyResultRepo,
+          this.objectiveRepo,
+          tx,
+        );
+        const keyResults = await this.keyResultRepo.findByObjectiveId(objective.id, tx);
+        return { objectiveId: objective.id, keyResults, objectiveProgress };
+      });
+      return result;
+    } catch (error: unknown) {
+      throw this.toServiceError(error, 'Failed to update key result weights');
     }
   }
 

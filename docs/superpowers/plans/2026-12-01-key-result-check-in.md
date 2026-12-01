@@ -34,6 +34,7 @@
 ### Task 1: Progress math, check-in access rule, shared cycle constant
 
 **Files:**
+
 - Create: `packages/services/key-result-progress.ts`
 - Create: `packages/services/key-result-progress.test.ts`
 - Create: `packages/services/objective-access.test.ts`
@@ -43,6 +44,7 @@
 - Modify: `package.json` (add `"test": "bun test"`)
 
 **Interfaces:**
+
 - Produces:
   - `keyResultProgress(kr: Pick<KeyResult, 'startValue' | 'targetValue' | 'currentValue'>): number` — 0–100, 2 decimals
   - `objectiveProgress(krs: Pick<KeyResult, 'startValue' | 'targetValue' | 'currentValue' | 'weight' | 'status'>[]): number` — weighted average excluding `cancelled`, 0 when empty, 2 decimals
@@ -53,8 +55,11 @@
 - [ ] **Step 1: Write the failing tests** in `packages/services/key-result-progress.test.ts` (`import { describe, expect, test } from 'bun:test'`)
 
 ```ts
-const kr = (startValue: number, targetValue: number, currentValue: number) =>
-  ({ startValue, targetValue, currentValue });
+const kr = (startValue: number, targetValue: number, currentValue: number) => ({
+  startValue,
+  targetValue,
+  currentValue,
+});
 
 test('increasing target', () => expect(keyResultProgress(kr(0, 200, 50))).toBe(25));
 test('decreasing target', () => expect(keyResultProgress(kr(50, 10, 30))).toBe(50));
@@ -75,6 +80,7 @@ test('only cancelled → 0', () => expect(objectiveProgress([w(90, 1, 'cancelled
 ```
 
 And in `packages/services/objective-access.test.ts`, `canCheckIn` cases (build `Actor` with `id`, `role`, `departmentId`):
+
 - employee who owns the KR on a department objective → `true`
 - employee, not KR owner, same department → `false`
 - manager of the objective's department, not KR owner → `true`
@@ -105,6 +111,7 @@ git commit -m "feat: key result progress math and check-in access rule"
 ### Task 2: Entities, DTOs and repositories
 
 **Files:**
+
 - Modify: `packages/domains/entities/key-result.ts`
 - Modify: `packages/domains/dto/key-result.ts`
 - Modify: `packages/domains/dto/objective.ts` (add `ObjectiveDetail`)
@@ -113,6 +120,7 @@ git commit -m "feat: key result progress math and check-in access rule"
 - Modify: `packages/repositories/objective-repo.ts`
 
 **Interfaces:**
+
 - Consumes: `keyResultProgress` (Task 1).
 - Produces:
   - Entities: `KeyResult` gains `progress: number` (derived in the repo's row mapper with `keyResultProgress`). `KeyResultCheckIn` gains `authorName: string`. Export `KEY_RESULT_STATUS_TRANSITIONS: Record<KeyResultStatus, readonly KeyResultStatus[]> = { active: ['done', 'cancelled'], done: [], cancelled: [] }`.
@@ -166,6 +174,7 @@ git commit -m "feat: key result and check-in repositories"
 ### Task 3: KeyResultService, KR routes (CRUD + status)
 
 **Files:**
+
 - Create: `packages/services/key-result-service.ts`
 - Create: `app/src/requests/key-result.ts`
 - Create: `app/src/routers/key-result-route.ts`
@@ -175,6 +184,7 @@ git commit -m "feat: key result and check-in repositories"
 - Modify: `CLAUDE.md` (one bullet: KR management uses `canManageObjective`; check-in = KR owner or manager; progress recomputed per write with objective row locked first)
 
 **Interfaces:**
+
 - Consumes: Task 1 (`objectiveProgress`, `OPEN_CYCLE_STATUSES`, `assertCanManageObjective`, `canViewObjective`), Task 2 repos and DTOs.
 - Produces:
   - `recalculateObjectiveProgress(objectiveId: string, keyResultRepo: KeyResultRepository, objectiveRepo: ObjectiveRepository, tx: Tx): Promise<number>` exported from `key-result-progress.ts` (reads `findByObjectiveId` in `tx`, `objectiveProgress`, `updateProgress`, returns the value)
@@ -188,6 +198,7 @@ git commit -m "feat: key result and check-in repositories"
   - Request schemas in `app/src/requests/key-result.ts`: `keyResultIdParams`, `createKeyResultRequest` (includes `objectiveId: requiredText`; define `requiredText` like `app/src/requests/objective.ts`), `updateKeyResultRequest`, `changeKeyResultStatusRequest` (`{ status: t.UnionEnum(KEY_RESULT_STATUSES) }`), and (for Task 4) `listCheckInsQuery` = paging without `orderBy`, `createCheckInRequest`.
 
 Rules each write method enforces, in this order, inside `db.transaction`:
+
 1. `objectiveRepo.findByIdForUpdate` → missing or `!canViewObjective` → `NotFound('Objective not found')`. For methods taking a KR id: first `keyResultRepo.findById` (missing → `NotFound('Key result not found')`), then lock its objective, then `findByIdForUpdate` the KR.
 2. `assertCanManageObjective(actor, objective)`.
 3. Objective status in `OPEN_OBJECTIVE_STATUSES` else `Conflict('Objective is <status> and its key results can no longer be changed')`; cycle status in `OPEN_CYCLE_STATUSES` else `Conflict('Cycle is <status>; key results can no longer be changed')`.
@@ -249,17 +260,20 @@ git commit -m "feat: key result management endpoints"
 ### Task 4: CheckInService and check-in routes
 
 **Files:**
+
 - Create: `packages/services/check-in-service.ts`
 - Modify: `app/src/routers/key-result-route.ts` (`GET/POST /:id/check-in`)
 - Modify: `app/src/service-di.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 `assertCanCheckIn`; Task 2 repos/DTOs; Task 3 `recalculateObjectiveProgress`, `listCheckInsQuery`, `createCheckInRequest`, `keyResultIdParams`.
 - Produces: `class CheckInService { constructor(keyResultRepo, checkInRepo, objectiveRepo, cycleRepo) }` with
   - `getCheckIns(keyResultId: string, paging: PagingParams, orderDirection: OrderDirection, actor: Actor): Promise<PagingResult<KeyResultCheckIn>>`
   - `createCheckIn(keyResultId: string, input: CreateCheckInRequest, actor: Actor): Promise<CheckInResult>`
 
 `createCheckIn` inside one `db.transaction`, in this order:
+
 1. `keyResultRepo.findById` → missing → `NotFound('Key result not found')`; `objectiveRepo.findByIdForUpdate(kr.objectiveId)` → missing or not visible → `NotFound('Key result not found')`; `keyResultRepo.findByIdForUpdate` (re-check not deleted).
 2. `assertCanCheckIn(actor, objective, kr)`.
 3. Objective `active` else `Conflict('Check-ins need an active objective; it is <status>')`; cycle `active` else `Conflict('Check-ins need an active cycle; it is <status>')`; KR `active` else `Conflict('Key result is <status>; check-ins are closed')`.

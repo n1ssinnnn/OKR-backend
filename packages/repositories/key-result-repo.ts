@@ -157,6 +157,18 @@ export class KeyResultRepository {
     return this.mapToEntity(row);
   }
 
+  async updateWeight(
+    id: string,
+    weight: number,
+    updatedBy: string,
+    executor: DbOrTx = db,
+  ): Promise<void> {
+    await executor
+      .update(keyResult)
+      .set({ weight, updatedBy })
+      .where(and(eq(keyResult.id, id), notDeleted));
+  }
+
   // Soft delete. Returns false if the key result does not exist or is already deleted.
   async softDelete(id: string, deletedBy: string, executor: DbOrTx = db): Promise<boolean> {
     const rows = await executor
