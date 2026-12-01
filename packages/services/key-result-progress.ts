@@ -1,0 +1,26 @@
+import type { KeyResult } from '../domains/entities/key-result';
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+// How far a key result has moved from its start value toward its target, 0–100.
+// Works for decreasing targets (target < start) too. Values past the target or
+// behind the start are clamped.
+export const keyResultProgress = (
+  kr: Pick<KeyResult, 'startValue' | 'targetValue' | 'currentValue'>,
+): number => {
+  const ratio = (kr.currentValue - kr.startValue) / (kr.targetValue - kr.startValue);
+  return round2(Math.min(100, Math.max(0, ratio * 100)));
+};
+
+// Weighted average of the objective's key results, ignoring cancelled ones.
+// 0 when nothing is left to average.
+export const objectiveProgress = (
+  krs: Pick<KeyResult, 'startValue' | 'targetValue' | 'currentValue' | 'weight' | 'status'>[],
+): number => {
+  const counted = krs.filter((kr) => kr.status !== 'cancelled');
+  const totalWeight = counted.reduce((sum, kr) => sum + kr.weight, 0);
+  if (totalWeight === 0) return 0;
+
+  const weighted = counted.reduce((sum, kr) => sum + keyResultProgress(kr) * kr.weight, 0);
+  return round2(weighted / totalWeight);
+};

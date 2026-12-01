@@ -20,3 +20,6 @@ export type Cycle = {
   deletedBy: string | null;
   deletedAt: Date | null;
 };
+
+// Cycles in which objectives and key results can still be created or changed
+export const OPEN_CYCLE_STATUSES: readonly CycleStatus[] = ['planning', 'active'];

@@ -39,6 +39,7 @@
     "db:create-admin:local": "bun --env-file .env.local ./packages/db/create-admin.ts",
     "db:create-admin:supabase": "bun --env-file .env ./packages/db/create-admin.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "bun test"
   }
 }

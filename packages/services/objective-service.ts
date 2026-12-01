@@ -1,5 +1,5 @@
 import type { OrderingParams, PagingParams, PagingResult } from '../domains/entities/common';
-import type { Cycle, CycleStatus } from '../domains/entities/cycle';
+import { OPEN_CYCLE_STATUSES, type Cycle } from '../domains/entities/cycle';
 import {
   OBJECTIVE_STATUS_TRANSITIONS,
   OPEN_OBJECTIVE_STATUSES,
@@ -26,9 +26,6 @@ import {
   seesAllDepartments,
   type ManagedTarget,
 } from './objective-access';
-
-// Objectives can only be created or changed while their cycle is open
-const OPEN_CYCLE_STATUSES: readonly CycleStatus[] = ['planning', 'active'];
 
 // Strict alignment tree: individual → department → company
 const PARENT_LEVEL: Record<ObjectiveLevel, ObjectiveLevel | null> = {
