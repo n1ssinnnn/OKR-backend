@@ -12,6 +12,7 @@ import { db } from '../db';
 import type {
   CreateObjectiveRequest,
   DeleteObjectiveResult,
+  ObjectiveDetail,
   ObjectiveFilter,
   UpdateObjectiveRequest,
 } from '../domains/dto/objective';
@@ -64,10 +65,12 @@ export class ObjectiveService {
   }
 
   // Objectives the actor may not see get 404, so their existence is not revealed
-  async getObjectiveById(id: string, actor: Actor): Promise<Objective> {
+  // Includes the objective's key results (not deleted, oldest first)
+  async getObjectiveById(id: string, actor: Actor): Promise<ObjectiveDetail> {
     try {
-      const result = await this.getVisibleObjective(id, actor);
-      return result;
+      const objective = await this.getVisibleObjective(id, actor);
+      const keyResults = await this.keyResultRepo.findByObjectiveId(id);
+      return { ...objective, keyResults };
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get objective');
     }

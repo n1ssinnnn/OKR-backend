@@ -1,4 +1,7 @@
+import type { Tx } from '../db';
 import type { KeyResult } from '../domains/entities/key-result';
+import type { KeyResultRepository } from '../repositories/key-result-repo';
+import type { ObjectiveRepository } from '../repositories/objective-repo';
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -23,4 +26,18 @@ export const objectiveProgress = (
 
   const weighted = counted.reduce((sum, kr) => sum + keyResultProgress(kr) * kr.weight, 0);
   return round2(weighted / totalWeight);
+};
+
+// Recompute and store the objective's progress from its key results. Call it inside the
+// transaction that changed a key result, after locking the objective row.
+export const recalculateObjectiveProgress = async (
+  objectiveId: string,
+  keyResultRepo: KeyResultRepository,
+  objectiveRepo: ObjectiveRepository,
+  tx: Tx,
+): Promise<number> => {
+  const keyResults = await keyResultRepo.findByObjectiveId(objectiveId, tx);
+  const progress = objectiveProgress(keyResults);
+  await objectiveRepo.updateProgress(objectiveId, progress, tx);
+  return progress;
 };

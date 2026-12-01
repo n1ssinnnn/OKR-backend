@@ -21,7 +21,8 @@ export type NewKeyResult = {
   ownerId: string;
 };
 
-export type KeyResultChanges = Omit<NewKeyResult, 'objectiveId'>;
+// currentValue is only set when startValue changes before the first check-in
+export type KeyResultChanges = Omit<NewKeyResult, 'objectiveId'> & { currentValue?: number };
 
 // Every read ignores soft-deleted key results.
 const notDeleted = isNull(keyResult.deletedAt);

@@ -4,6 +4,7 @@ import { cors } from '@elysia/cors';
 import { auth } from '../../packages/auth/auth';
 import { userRoute } from './routers/user-route';
 import { objectiveRoute } from './routers/objective-route';
+import { keyResultRoute } from './routers/key-result-route';
 import { signInRoute, signOutRoute } from './routers/auth-route';
 import { requireAuth } from './middleware/require-auth';
 import { errorHandler } from './error-handler';
@@ -37,7 +38,13 @@ const app = new Elysia()
 
   // API routes
   .group('/api/v1', (app) =>
-    app.use(signInRoute).use(requireAuth).use(signOutRoute).use(userRoute).use(objectiveRoute),
+    app
+      .use(signInRoute)
+      .use(requireAuth)
+      .use(signOutRoute)
+      .use(userRoute)
+      .use(objectiveRoute)
+      .use(keyResultRoute),
   )
 
   .listen(3001);
