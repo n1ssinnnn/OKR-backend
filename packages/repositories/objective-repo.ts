@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
-import { db, type DbOrTx } from '@db';
+import { db, type DbOrTx, type Tx } from '@db';
 import { objective } from '@db/schema';
 import {
   OPEN_OBJECTIVE_STATUSES,
@@ -174,6 +174,25 @@ export class ObjectiveRepository {
       .limit(1);
 
     return row ? this.mapToEntity(row) : null;
+  }
+
+  // Same as findById, but locks the row until the transaction ends. Every transaction
+  // that changes a key result locks its objective first, so progress is recomputed
+  // one change at a time per objective.
+  async findByIdForUpdate(id: string, tx: Tx): Promise<Objective | null> {
+    const [row] = await tx
+      .select()
+      .from(objective)
+      .where(and(eq(objective.id, id), notDeleted))
+      .limit(1)
+      .for('update');
+
+    return row ? this.mapToEntity(row) : null;
+  }
+
+  // Store the recomputed progress (weighted average of the key results)
+  async updateProgress(id: string, progress: number, executor: DbOrTx = db): Promise<void> {
+    await executor.update(objective).set({ progress }).where(eq(objective.id, id));
   }
 
   // Find All (paged, optionally filtered)

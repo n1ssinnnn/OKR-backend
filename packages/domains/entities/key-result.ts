@@ -6,6 +6,13 @@ export const KEY_RESULT_STATUSES = ['active', 'done', 'cancelled'] as const;
 
 export type KeyResultStatus = (typeof KEY_RESULT_STATUSES)[number];
 
+// Allowed status changes: forward only. done and cancelled are final.
+export const KEY_RESULT_STATUS_TRANSITIONS: Record<KeyResultStatus, readonly KeyResultStatus[]> = {
+  active: ['done', 'cancelled'],
+  done: [],
+  cancelled: [],
+};
+
 export const KEY_RESULT_HEALTHS = ['on_track', 'at_risk', 'off_track'] as const;
 
 export type KeyResultHealth = (typeof KEY_RESULT_HEALTHS)[number];
@@ -21,6 +28,8 @@ export type KeyResult = {
   targetValue: number;
   currentValue: number;
   weight: number;
+  // Derived: how far currentValue has moved from startValue toward targetValue, 0–100
+  progress: number;
   status: KeyResultStatus;
   health: KeyResultHealth;
   ownerId: string;
@@ -40,5 +49,7 @@ export type KeyResultCheckIn = {
   confidence: number | null;
   note: string | null;
   createdBy: string;
+  // Display name of the person who checked in
+  authorName: string;
   createdAt: Date;
 };

@@ -1,3 +1,4 @@
+import type { KeyResult } from '@entities/key-result';
 import type { Objective, ObjectiveLevel, ObjectiveStatus } from '@entities/objective';
 
 export type CreateObjectiveRequest = {
@@ -42,3 +43,6 @@ export type DeleteObjectiveResult = {
   unlinkedChildren: UnlinkedChildObjective[];
   deletedKeyResults: number;
 };
+
+// GET /objective/:id: the objective with its key results (not deleted, oldest first)
+export type ObjectiveDetail = Objective & { keyResults: KeyResult[] };
