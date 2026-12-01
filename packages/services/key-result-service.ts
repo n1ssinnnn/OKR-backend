@@ -19,7 +19,7 @@ import type { KeyResultCheckInRepository } from '../repositories/key-result-chec
 import type { KeyResultRepository } from '../repositories/key-result-repo';
 import type { ObjectiveRepository } from '../repositories/objective-repo';
 import type { UserRepository } from '../repositories/user-repo';
-import { recalculateObjectiveProgress } from './key-result-progress';
+import { recalculateObjectiveProgress, toStoredValue, toStoredWeight } from './key-result-progress';
 import { assertCanManageObjective, canViewObjective } from './objective-access';
 
 // Key results are managed by whoever may manage their objective (see objective-access).
@@ -54,8 +54,11 @@ export class KeyResultService {
         const objective = await this.lockVisibleObjective(input.objectiveId, actor, tx);
         await this.assertCanChange(objective, actor, tx);
 
-        const startValue = input.startValue ?? 0;
-        this.assertTargetDiffers(startValue, input.targetValue);
+        const { startValue, targetValue, weight } = this.toStoredMeasurement(
+          input.startValue ?? 0,
+          input.targetValue,
+          input.weight ?? 1,
+        );
         const ownerId = await this.resolveOwner(
           input.ownerId?.trim() || objective.ownerId,
           objective,
@@ -70,8 +73,8 @@ export class KeyResultService {
             metricType: input.metricType ?? 'number',
             unit: input.unit?.trim() || null,
             startValue,
-            targetValue: input.targetValue,
-            weight: input.weight ?? 1,
+            targetValue,
+            weight,
             ownerId,
           },
           actor.id,
@@ -108,13 +111,15 @@ export class KeyResultService {
             `Key result is ${keyResult.status} and can no longer be edited`,
           );
         }
-        if (
-          input.startValue !== keyResult.startValue &&
-          (await this.checkInRepo.existsForKeyResult(id, tx))
-        ) {
+        const { startValue, targetValue, weight } = this.toStoredMeasurement(
+          input.startValue,
+          input.targetValue,
+          input.weight,
+        );
+        const startChanged = startValue !== keyResult.startValue;
+        if (startChanged && (await this.checkInRepo.existsForKeyResult(id, tx))) {
           throw new Errors.Conflict('startValue cannot change after the first check-in');
         }
-        this.assertTargetDiffers(input.startValue, input.targetValue);
 
         const ownerId = input.ownerId.trim();
         if (ownerId !== keyResult.ownerId) await this.resolveOwner(ownerId, objective, tx);
@@ -126,14 +131,12 @@ export class KeyResultService {
             details: input.details?.trim() || null,
             metricType: input.metricType,
             unit: input.unit?.trim() || null,
-            startValue: input.startValue,
-            targetValue: input.targetValue,
-            weight: input.weight,
+            startValue,
+            targetValue,
+            weight,
             ownerId,
             // No check-in yet, so currentValue still equals the old startValue: move it along
-            ...(input.startValue !== keyResult.startValue
-              ? { currentValue: input.startValue }
-              : {}),
+            ...(startChanged ? { currentValue: startValue } : {}),
           },
           actor.id,
           tx,
@@ -264,10 +267,25 @@ export class KeyResultService {
     }
   }
 
-  private assertTargetDiffers(startValue: number, targetValue: number): void {
-    if (startValue === targetValue) {
+  // Round to what the numeric columns keep, then check the CHECK constraints ourselves,
+  // so e.g. target 1.00001 vs start 1 is a 400 here instead of a 500 from Postgres
+  private toStoredMeasurement(
+    startValue: number,
+    targetValue: number,
+    weight: number,
+  ): { startValue: number; targetValue: number; weight: number } {
+    const stored = {
+      startValue: toStoredValue(startValue),
+      targetValue: toStoredValue(targetValue),
+      weight: toStoredWeight(weight),
+    };
+    if (stored.startValue === stored.targetValue) {
       throw new Errors.BadRequest('targetValue must differ from startValue');
     }
+    if (stored.weight <= 0) {
+      throw new Errors.BadRequest('weight must be at least 0.01');
+    }
+    return stored;
   }
 
   // The owner must be an active user who can see the objective

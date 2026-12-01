@@ -8,7 +8,7 @@ import type { CycleRepository } from '../repositories/cycle-repo';
 import type { KeyResultCheckInRepository } from '../repositories/key-result-check-in-repo';
 import type { KeyResultRepository } from '../repositories/key-result-repo';
 import type { ObjectiveRepository } from '../repositories/objective-repo';
-import { recalculateObjectiveProgress } from './key-result-progress';
+import { recalculateObjectiveProgress, toStoredValue } from './key-result-progress';
 import { assertCanCheckIn, canViewObjective } from './objective-access';
 
 // Check-ins record a key result's new value. They are append-only: a wrong value is
@@ -50,6 +50,8 @@ export class CheckInService {
     actor: Actor,
   ): Promise<CheckInResult> {
     try {
+      // Stored as numeric(14, 4)
+      const value = toStoredValue(input.value);
       const result = await db.transaction(async (tx) => {
         const found = await this.keyResultRepo.findById(keyResultId, tx);
         if (!found) throw new Errors.NotFound('Key result not found');
@@ -81,7 +83,7 @@ export class CheckInService {
           {
             keyResultId,
             previousValue: locked.currentValue,
-            value: input.value,
+            value,
             confidence: input.confidence ?? null,
             note: input.note?.trim() || null,
           },
@@ -90,7 +92,7 @@ export class CheckInService {
         );
         const keyResult = await this.keyResultRepo.applyCheckIn(
           keyResultId,
-          input.value,
+          value,
           input.health,
           actor.id,
           tx,

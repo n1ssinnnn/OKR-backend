@@ -5,6 +5,19 @@ import type { ObjectiveRepository } from '../repositories/objective-repo';
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+// Round like Postgres numeric does (half away from zero), so the service compares and
+// stores exactly what the column keeps and a CHECK constraint never fails behind its back.
+const roundHalfAwayFromZero = (value: number, decimals: number) => {
+  const factor = 10 ** decimals;
+  return (Math.sign(value) * Math.round(Math.abs(value) * factor)) / factor;
+};
+
+// start/target/current/check-in values: numeric(14, 4)
+export const toStoredValue = (value: number): number => roundHalfAwayFromZero(value, 4);
+
+// weight: numeric(5, 2)
+export const toStoredWeight = (value: number): number => roundHalfAwayFromZero(value, 2);
+
 // How far a key result has moved from its start value toward its target, 0–100.
 // Works for decreasing targets (target < start) too. Values past the target or
 // behind the start are clamped.
