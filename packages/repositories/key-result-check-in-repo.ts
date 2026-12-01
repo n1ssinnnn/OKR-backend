@@ -1,4 +1,4 @@
-import { asc, count, desc, eq } from 'drizzle-orm';
+import { asc, count, desc, eq, sql } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 import { db, type DbOrTx } from '@db';
 import { keyResultCheckIn, user } from '@db/schema';
@@ -43,7 +43,10 @@ export class KeyResultCheckInRepository {
   ): Promise<KeyResultCheckIn> {
     const [row] = await executor
       .insert(keyResultCheckIn)
-      .values({ id: createId(), ...input, createdBy })
+      // clock_timestamp(), not the column default now(): now() is when the transaction
+      // started, before it waited for the key result lock, so concurrent check-ins would
+      // be listed in a different order than they were applied (previousValue chain)
+      .values({ id: createId(), ...input, createdBy, createdAt: sql`clock_timestamp()` })
       .returning({ id: keyResultCheckIn.id });
 
     const created = row && (await this.findById(row.id, executor));

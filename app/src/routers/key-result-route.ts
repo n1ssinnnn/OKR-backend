@@ -1,11 +1,14 @@
 import { Elysia } from 'elysia';
+import type { OrderDirection } from '../../../packages/domains/entities/common';
 import {
   changeKeyResultStatusRequest,
+  createCheckInRequest,
   createKeyResultRequest,
   keyResultIdParams,
+  listCheckInsQuery,
   updateKeyResultRequest,
 } from '../requests/key-result';
-import { keyResultService } from '../service-di';
+import { checkInService, keyResultService } from '../service-di';
 import { getActor, requireAuth } from '../middleware/require-auth';
 
 // Key results are listed with their objective (GET /objective/:id).
@@ -69,6 +72,43 @@ export const keyResultRoute = new Elysia({
     {
       params: keyResultIdParams,
       body: changeKeyResultStatusRequest,
+    },
+  )
+
+  // Check-ins: anyone who can see the objective can read them (newest first by default)
+  .get(
+    '/:id/check-in',
+    async ({ params: { id }, query, authSession }) => {
+      const paging = {
+        page: Number(query.page),
+        perPage: Number(query.perPage),
+      };
+      const result = await checkInService.getCheckIns(
+        id,
+        paging,
+        query.orderDirection as OrderDirection,
+        getActor(authSession),
+      );
+      return result;
+    },
+    {
+      params: keyResultIdParams,
+      query: listCheckInsQuery,
+    },
+  )
+
+  // By the key result's owner or anyone who may manage its objective; returns the
+  // check-in, the updated key result and the objective's recomputed progress
+  .post(
+    '/:id/check-in',
+    async ({ params: { id }, body, authSession, set }) => {
+      const result = await checkInService.createCheckIn(id, body, getActor(authSession));
+      set.status = 201;
+      return result;
+    },
+    {
+      params: keyResultIdParams,
+      body: createCheckInRequest,
     },
   )
 

@@ -52,13 +52,14 @@ export class KeyResultService {
     try {
       const result = await db.transaction(async (tx) => {
         const objective = await this.lockVisibleObjective(input.objectiveId, actor, tx);
-        await this.assertCanChange(objective, actor);
+        await this.assertCanChange(objective, actor, tx);
 
         const startValue = input.startValue ?? 0;
         this.assertTargetDiffers(startValue, input.targetValue);
         const ownerId = await this.resolveOwner(
           input.ownerId?.trim() || objective.ownerId,
           objective,
+          tx,
         );
 
         const created = await this.keyResultRepo.create(
@@ -100,7 +101,7 @@ export class KeyResultService {
     try {
       const result = await db.transaction(async (tx) => {
         const { objective, keyResult } = await this.lockKeyResult(id, actor, tx);
-        await this.assertCanChange(objective, actor);
+        await this.assertCanChange(objective, actor, tx);
 
         if (keyResult.status !== 'active') {
           throw new Errors.Conflict(
@@ -116,7 +117,7 @@ export class KeyResultService {
         this.assertTargetDiffers(input.startValue, input.targetValue);
 
         const ownerId = input.ownerId.trim();
-        if (ownerId !== keyResult.ownerId) await this.resolveOwner(ownerId, objective);
+        if (ownerId !== keyResult.ownerId) await this.resolveOwner(ownerId, objective, tx);
 
         const updated = await this.keyResultRepo.update(
           id,
@@ -160,7 +161,7 @@ export class KeyResultService {
     try {
       const result = await db.transaction(async (tx) => {
         const { objective, keyResult } = await this.lockKeyResult(id, actor, tx);
-        await this.assertCanChange(objective, actor);
+        await this.assertCanChange(objective, actor, tx);
 
         const allowed = KEY_RESULT_STATUS_TRANSITIONS[keyResult.status];
         if (!allowed.includes(status)) {
@@ -201,7 +202,7 @@ export class KeyResultService {
     try {
       const result = await db.transaction(async (tx) => {
         const { objective } = await this.lockKeyResult(id, actor, tx);
-        await this.assertCanChange(objective, actor);
+        await this.assertCanChange(objective, actor, tx);
 
         if (!(await this.keyResultRepo.softDelete(id, actor.id, tx))) {
           throw new Errors.NotFound('Key result not found');
@@ -248,7 +249,7 @@ export class KeyResultService {
   }
 
   // Permission first, so a caller without it learns nothing about the objective's state
-  private async assertCanChange(objective: Objective, actor: Actor): Promise<void> {
+  private async assertCanChange(objective: Objective, actor: Actor, tx: Tx): Promise<void> {
     assertCanManageObjective(actor, objective);
 
     if (!(OPEN_OBJECTIVE_STATUSES as readonly string[]).includes(objective.status)) {
@@ -256,7 +257,7 @@ export class KeyResultService {
         `Objective is ${objective.status} and its key results can no longer be changed`,
       );
     }
-    const cycle = await this.cycleRepo.findById(objective.cycleId);
+    const cycle = await this.cycleRepo.findById(objective.cycleId, tx);
     if (!cycle) throw new Errors.NotFound(`Cycle not found: ${objective.cycleId}`);
     if (!OPEN_CYCLE_STATUSES.includes(cycle.status)) {
       throw new Errors.Conflict(`Cycle is ${cycle.status}; key results can no longer be changed`);
@@ -270,8 +271,8 @@ export class KeyResultService {
   }
 
   // The owner must be an active user who can see the objective
-  private async resolveOwner(ownerId: string, objective: Objective): Promise<string> {
-    const owner = await this.userRepo.findById(ownerId);
+  private async resolveOwner(ownerId: string, objective: Objective, tx: Tx): Promise<string> {
+    const owner = await this.userRepo.findById(ownerId, tx);
     if (!owner) throw new Errors.NotFound(`Owner not found: ${ownerId}`);
     if (objective.departmentId !== null && owner.departmentId !== objective.departmentId) {
       throw new Errors.BadRequest('The key result owner must belong to the objective department');

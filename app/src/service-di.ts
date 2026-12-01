@@ -11,6 +11,7 @@ import { UserService } from '../../packages/services/user-service';
 import { ObjectiveService } from '../../packages/services/objective-service';
 import { ObjectiveCommentService } from '../../packages/services/objective-comment-service';
 import { KeyResultService } from '../../packages/services/key-result-service';
+import { CheckInService } from '../../packages/services/check-in-service';
 
 // Repos
 const userRepository = new UserRepository();
@@ -48,4 +49,18 @@ const keyResultService = new KeyResultService(
   userRepository,
 );
 
-export { authService, userService, objectiveService, objectiveCommentService, keyResultService };
+const checkInService = new CheckInService(
+  keyResultRepository,
+  keyResultCheckInRepository,
+  objectiveRepository,
+  cycleRepository,
+);
+
+export {
+  authService,
+  userService,
+  objectiveService,
+  objectiveCommentService,
+  keyResultService,
+  checkInService,
+};
