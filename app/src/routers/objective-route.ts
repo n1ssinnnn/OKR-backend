@@ -30,11 +30,22 @@ export const objectiveRoute = new Elysia({
   .get(
     '/',
     async ({ query, authSession }) => {
-      const { page, perPage, orderBy, orderDirection, ...filter } = query;
-      const paging = { page: Number(page), perPage: Number(perPage) };
+      const paging = {
+        page: Number(query.page),
+        perPage: Number(query.perPage),
+      };
       const order: OrderingParams<Objective> = {
-        orderBy: orderBy as keyof Objective,
-        orderDirection: orderDirection as OrderDirection,
+        orderBy: query.orderBy as keyof Objective,
+        orderDirection: query.orderDirection as OrderDirection,
+      };
+      const filter = {
+        cycleId: query.cycleId,
+        level: query.level,
+        departmentId: query.departmentId,
+        ownerId: query.ownerId,
+        status: query.status,
+        parentObjectiveId: query.parentObjectiveId,
+        needsRealignment: query.needsRealignment,
       };
       return await objectiveService.getAllObjectives(paging, order, filter, getActor(authSession));
     },
