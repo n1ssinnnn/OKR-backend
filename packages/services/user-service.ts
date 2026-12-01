@@ -77,7 +77,8 @@ export class UserService {
   // getById (soft-deleted users get 404)
   async getUserById(id: string): Promise<User> {
     try {
-      return await this.getActiveUser(id);
+      const result = await this.getActiveUser(id);
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to get user by id');
     }
@@ -125,7 +126,8 @@ export class UserService {
         headers,
         body: { userId: id, data: normalized },
       });
-      return await this.getActiveUser(id);
+      const result = await this.getActiveUser(id);
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to update user');
     }
@@ -142,7 +144,8 @@ export class UserService {
         headers,
         body: { userId: id, role },
       });
-      return await this.getActiveUser(id);
+      const result = await this.getActiveUser(id);
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to update user role');
     }
@@ -418,12 +421,13 @@ export class UserService {
       inputs.map((input) => this.hashPassword(input.password)),
     );
     // returning() keeps insert order, so index i matches inputs[i]
-    return this.userRepo.createManyWithCredentials(
+    const result = await this.userRepo.createManyWithCredentials(
       inputs.map(({ password: _password, ...input }, i) => ({
         ...input,
         passwordHash: passwordHashes[i]!,
       })),
     );
+    return result;
   }
 
   // Used by createUser: Better Auth creates the user and its credential account.

@@ -34,7 +34,8 @@ export const userRoute = new Elysia({
         orderBy: query.orderBy as keyof User,
         orderDirection: query.orderDirection as OrderDirection,
       };
-      return await userService.getAllUsers(paging, order);
+      const result = await userService.getAllUsers(paging, order);
+      return result;
     },
     {
       query: listUsersQuery,
@@ -44,7 +45,8 @@ export const userRoute = new Elysia({
   .get(
     '/:id',
     async ({ params: { id } }) => {
-      return await userService.getUserById(id);
+      const result = await userService.getUserById(id);
+      return result;
     },
     {
       params: userIdParams,
@@ -84,7 +86,8 @@ export const userRoute = new Elysia({
   .put(
     '/:id',
     async ({ params: { id }, body, request }) => {
-      return await userService.updateUser(id, body, request.headers);
+      const result = await userService.updateUser(id, body, request.headers);
+      return result;
     },
     {
       params: userIdParams,
@@ -95,7 +98,8 @@ export const userRoute = new Elysia({
   .patch(
     '/:id',
     async ({ params: { id }, body: { role }, request }) => {
-      return await userService.updateUserRole(id, role, request.headers);
+      const result = await userService.updateUserRole(id, role, request.headers);
+      return result;
     },
     {
       params: userIdParams,
