@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, isNull, ne, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { createId } from '@paralleldrive/cuid2';
 import { db, type DbOrTx } from '@db';
 import { cycle } from '@db/schema';
@@ -11,7 +12,7 @@ import {
 } from '@entities/common';
 import type { CreateCycleRequest } from '../domains/dto/cycle';
 import { Errors } from '../domains/errors';
-import { buildPagingResult } from '../domains/helper/paging';
+import { buildPagingResult, sortColumn } from '../domains/helper/paging';
 
 type CycleRow = typeof cycle.$inferSelect;
 
@@ -112,8 +113,7 @@ export class CycleRepository {
     if (filter.status) conditions.push(eq(cycle.status, filter.status));
     const where = and(...conditions);
 
-    const column =
-      SORTABLE_COLUMNS[ordering.orderBy as keyof typeof SORTABLE_COLUMNS] ?? cycle.createdAt;
+    const column = sortColumn<AnyPgColumn>(SORTABLE_COLUMNS, ordering.orderBy, cycle.createdAt);
     const direction = ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
 
     const [rows, countResult] = await Promise.all([

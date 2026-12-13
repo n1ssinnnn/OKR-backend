@@ -26,15 +26,17 @@ export const auth = betterAuth({
         required: true,
         input: true,
       },
+      // Set by admins only: the department decides what a user may see and manage, so it must
+      // not be accepted by Better Auth's own POST /api/auth/update-user.
       departmentId: {
         type: 'string',
         required: true,
-        input: true,
+        input: false,
       },
       positionId: {
         type: 'string',
         required: true,
-        input: true,
+        input: false,
       },
       // false = soft-deleted (DELETE /api/v1/user/:id). Set by admins only, never by sign-up/update input.
       isActive: {

@@ -30,7 +30,7 @@ Request flow: **router → service → repository → Drizzle**.
 
 - `app/src/index.ts` — composes the Elysia app: OpenAPI, CORS, mounts `auth.handler` (Better Auth's own routes), then groups API routes under `/api/v1`. Order in the group matters: routes `.use()`d **before** `requireAuth` are public (`signInRoute`); everything after is protected.
 - `app/src/middleware/require-auth.ts` — Elysia plugin with `as: 'scoped'` hooks; derives `authSession` from request headers via `auth.api.getSession` and throws `Errors.Unauthorized` when absent.
-- `app/src/routers/*` — Elysia instances with `prefix` and OpenAPI `tags`; validation schemas live in `app/src/requests/*` (TypeBox `t`). `QueryPagingValidator` provides `page/perPage/orderBy/orderDirection` defaults.
+- `app/src/routers/*` — Elysia instances with `prefix` and OpenAPI `tags`; validation schemas live in `app/src/requests/*` (TypeBox `t`). `QueryPagingValidator` provides `page/perPage/orderBy/orderDirection` defaults and limits (`perPage` at most 100).
 - `app/src/service-di.ts` — manual DI: instantiates repositories and services once and exports the singletons routers use. New services/repos are wired here.
 - `packages/services/*` — business logic classes taking dependencies via constructor. Convention: wrap in try/catch, rethrow `Errors.ApiError`, convert anything else to `Errors.InternalServerError`.
 - `packages/repositories/*` — Drizzle queries; map DB rows to domain entities via `mapToEntity` (e.g. DB `isActive` → entity `status`). Paged lists return `PagingResult<T>` built with `buildPagingResult`.
@@ -45,5 +45,7 @@ Request flow: **router → service → repository → Drizzle**.
 - Port (`3001`) and CORS origin are hardcoded in `app/src/index.ts`; `config.PORT` / `config.FRONTEND_URL` are not used there yet.
 - `packages/db/index.ts` and `drizzle.config.ts` call `dotenv` with `.env`, but because the scripts pass `--env-file`, already-set variables win — so `:local` scripts still use `.env.local`.
 - The root `index.ts` is an unused Bun template stub.
-- Optional enum **query** params: Elysia fills a missing `t.Optional(t.UnionEnum(...))` with its first value, silently filtering lists. Use `t.Optional(t.Union(values.map(t.Literal)))` (see `optionalEnum` in `app/src/requests/objective.ts`).
+- Never use `t.UnionEnum` in request schemas: when the field is missing, Elysia fills in its first value, in bodies as well as queries and even when the field is required (a missing `role` became `admin`). Use `enumOf(values)` from `app/src/requests/common.ts`, wrapped in `t.Optional` when needed.
+- Better Auth's own routes (`/api/auth/*`) are mounted too. A user `additionalField` with `input: true` can be changed by any user on themselves through `POST /api/auth/update-user`; keep fields that affect access at `input: false`.
+- Tests that load `@db` or the auth config must import `packages/test/env.ts` first, so they never connect to the database in `.env`.
 - `dev`/`dev:local` use `--elide-lines`, which fails outside a real terminal; run `bun --env-file ../.env.local src/index.ts` from `app/` instead. The port is hardcoded to 3001, so check nothing else is already listening (e.g. a dev server on Supabase) before testing against it.

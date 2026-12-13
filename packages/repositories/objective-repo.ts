@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { createId } from '@paralleldrive/cuid2';
 import { db, type DbOrTx, type Tx } from '@db';
 import { objective } from '@db/schema';
@@ -16,7 +17,7 @@ import {
 } from '@entities/common';
 import type { ObjectiveFilter, UnlinkedChildObjective } from '../domains/dto/objective';
 import { Errors } from '../domains/errors';
-import { buildPagingResult } from '../domains/helper/paging';
+import { buildPagingResult, sortColumn } from '../domains/helper/paging';
 
 type ObjectiveRow = typeof objective.$inferSelect;
 
@@ -224,8 +225,7 @@ export class ObjectiveRepository {
     }
     const where = and(...conditions);
 
-    const column =
-      SORTABLE_COLUMNS[ordering.orderBy as keyof typeof SORTABLE_COLUMNS] ?? objective.createdAt;
+    const column = sortColumn<AnyPgColumn>(SORTABLE_COLUMNS, ordering.orderBy, objective.createdAt);
     const direction = ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
 
     const [rows, countResult] = await Promise.all([
