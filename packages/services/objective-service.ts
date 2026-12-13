@@ -8,7 +8,7 @@ import {
   type ObjectiveStatus,
 } from '../domains/entities/objective';
 import type { Actor, User } from '../domains/entities/user';
-import { db } from '../db';
+import { db, type DbOrTx, type Tx } from '../db';
 import type {
   CreateObjectiveRequest,
   DeleteObjectiveResult,
@@ -172,44 +172,56 @@ export class ObjectiveService {
 
   // Forward-only status changes (see OBJECTIVE_STATUS_TRANSITIONS), by whoever may
   // manage the objective, while its cycle is open. Activating also needs an active cycle
-  // and key result weights totalling 100.
+  // and key result weights totalling 100. The objective row is locked first, like every key
+  // result write does, so the weights cannot change between the check and the update.
   async changeObjectiveStatus(
     id: string,
     status: ObjectiveStatus,
     actor: Actor,
   ): Promise<Objective> {
     try {
-      const current = await this.getVisibleObjective(id, actor);
-      assertCanManageObjective(actor, current);
+      const result = await db.transaction(async (tx) => {
+        const current = await this.lockVisibleObjective(id, actor, tx);
+        assertCanManageObjective(actor, current);
 
-      const allowed = OBJECTIVE_STATUS_TRANSITIONS[current.status];
-      if (!allowed.includes(status)) {
-        throw new Errors.Conflict(
-          `Cannot change status from ${current.status} to ${status}` +
-            (allowed.length ? `; allowed: ${allowed.join(', ')}` : `; ${current.status} is final`),
-        );
-      }
-
-      const cycle = await this.assertCycleOpen(current.cycleId);
-      if (status === 'active' && cycle.status !== 'active') {
-        throw new Errors.Conflict(
-          `Cycle is ${cycle.status}; objectives can be activated once the cycle is active`,
-        );
-      }
-      if (status === 'active') {
-        const totalWeight = weightTotal(await this.keyResultRepo.findByObjectiveId(id));
-        if (totalWeight !== 100) {
+        const allowed = OBJECTIVE_STATUS_TRANSITIONS[current.status];
+        if (!allowed.includes(status)) {
           throw new Errors.Conflict(
-            `Key result weights must total 100 before activating; they total ${totalWeight}`,
+            `Cannot change status from ${current.status} to ${status}` +
+              (allowed.length
+                ? `; allowed: ${allowed.join(', ')}`
+                : `; ${current.status} is final`),
           );
         }
-      }
 
-      const updated = await this.objectiveRepo.updateStatus(id, current.status, status, actor.id);
-      if (!updated) {
-        throw new Errors.Conflict('Objective was changed meanwhile; reload it and try again');
-      }
-      return updated;
+        const cycle = await this.assertCycleOpen(current.cycleId, tx);
+        if (status === 'active' && cycle.status !== 'active') {
+          throw new Errors.Conflict(
+            `Cycle is ${cycle.status}; objectives can be activated once the cycle is active`,
+          );
+        }
+        if (status === 'active') {
+          const totalWeight = weightTotal(await this.keyResultRepo.findByObjectiveId(id, tx));
+          if (totalWeight !== 100) {
+            throw new Errors.Conflict(
+              `Key result weights must total 100 before activating; they total ${totalWeight}`,
+            );
+          }
+        }
+
+        const updated = await this.objectiveRepo.updateStatus(
+          id,
+          current.status,
+          status,
+          actor.id,
+          tx,
+        );
+        if (!updated) {
+          throw new Errors.Conflict('Objective was changed meanwhile; reload it and try again');
+        }
+        return updated;
+      });
+      return result;
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to change objective status');
     }
@@ -277,8 +289,8 @@ export class ObjectiveService {
     }
   }
 
-  private async assertCycleOpen(cycleId: string): Promise<Cycle> {
-    const cycle = await this.cycleRepo.findById(cycleId);
+  private async assertCycleOpen(cycleId: string, executor: DbOrTx = db): Promise<Cycle> {
+    const cycle = await this.cycleRepo.findById(cycleId, executor);
     if (!cycle) throw new Errors.NotFound(`Cycle not found: ${cycleId}`);
     if (!OPEN_CYCLE_STATUSES.includes(cycle.status)) {
       throw new Errors.Conflict(`Cycle is ${cycle.status}; objectives can no longer be changed`);
@@ -320,6 +332,14 @@ export class ObjectiveService {
 
   private async getVisibleObjective(id: string, actor: Actor): Promise<Objective> {
     const objective = await this.objectiveRepo.findById(id);
+    if (!objective || !canViewObjective(actor, objective)) {
+      throw new Errors.NotFound('Objective not found');
+    }
+    return objective;
+  }
+
+  private async lockVisibleObjective(id: string, actor: Actor, tx: Tx): Promise<Objective> {
+    const objective = await this.objectiveRepo.findByIdForUpdate(id, tx);
     if (!objective || !canViewObjective(actor, objective)) {
       throw new Errors.NotFound('Objective not found');
     }

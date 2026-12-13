@@ -8,15 +8,29 @@ import {
 } from '../domains/entities/common';
 import type { User } from '../domains/entities/user';
 import type { CreateUserRequest } from '../domains/dto/user';
-import { count, eq, inArray } from 'drizzle-orm';
+import { asc, count, desc, eq, inArray } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { createId } from '@paralleldrive/cuid2';
-import { buildPagingResult } from '../domains/helper/paging';
+import { buildPagingResult, sortColumn } from '../domains/helper/paging';
 
 type UserQueryRow = typeof Schema.user.$inferSelect;
 
 export type NewUserWithCredential = CreateUserRequest & {
   passwordHash: string;
 };
+
+// Columns a user list may be sorted by. Anything else falls back to createdAt.
+const SORTABLE_COLUMNS = {
+  firstName: user.firstName,
+  lastName: user.lastName,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  departmentId: user.departmentId,
+  positionId: user.positionId,
+  createdAt: user.createdAt,
+  updatedAt: user.updatedAt,
+} as const;
 
 export class UserRepository {
   mapToEntity(row: UserQueryRow): User {
@@ -71,14 +85,14 @@ export class UserRepository {
 
   // Find All
   async findAll(paging: PagingParams, ordering: OrderingParams<User>): Promise<PagingResult<User>> {
-    const orderByKey = ordering.orderBy as keyof typeof Schema.user.$inferSelect;
-    const isAsc = ordering.orderDirection === ORDER_DIRECTION.ASC;
+    const column = sortColumn<AnyPgColumn>(SORTABLE_COLUMNS, ordering.orderBy, user.createdAt);
+    const direction = ordering.orderDirection === ORDER_DIRECTION.ASC ? asc : desc;
 
     const [rows, countResult] = await Promise.all([
       db.query.user.findMany({
         where: (users, { eq }) => eq(users.isActive, true),
-        orderBy: (users, { asc, desc }) =>
-          isAsc ? asc(users[orderByKey]) : desc(users[orderByKey]),
+        // id as tie-breaker so pages are stable when the sort column has duplicates
+        orderBy: [direction(column), asc(user.id)],
         limit: paging.perPage,
         offset: (paging.page - 1) * paging.perPage,
       }),

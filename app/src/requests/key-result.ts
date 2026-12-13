@@ -1,5 +1,5 @@
 import { t } from 'elysia';
-import { QueryPagingValidator } from './common';
+import { enumOf, QueryPagingValidator } from './common';
 import {
   KEY_RESULT_HEALTHS,
   KEY_RESULT_STATUSES,
@@ -19,7 +19,7 @@ export const createKeyResultRequest = t.Object({
   objectiveId: requiredText,
   title: requiredText,
   details: t.Optional(t.String()),
-  metricType: t.Optional(t.UnionEnum(METRIC_TYPES)),
+  metricType: t.Optional(enumOf(METRIC_TYPES)),
   unit: t.Optional(t.String()),
   // Defaults to 0
   startValue: t.Optional(value),
@@ -35,7 +35,7 @@ export const updateKeyResultRequest = t.Object({
   title: requiredText,
   // null or blank clears it
   details: t.Nullable(t.String()),
-  metricType: t.UnionEnum(METRIC_TYPES),
+  metricType: enumOf(METRIC_TYPES),
   // null or blank clears it
   unit: t.Nullable(t.String()),
   startValue: value,
@@ -51,7 +51,7 @@ export const reallocateWeightsRequest = t.Object({
 });
 
 export const changeKeyResultStatusRequest = t.Object({
-  status: t.UnionEnum(KEY_RESULT_STATUSES),
+  status: enumOf(KEY_RESULT_STATUSES),
 });
 
 // Check-ins are always sorted by creation time, so there is no orderBy
@@ -63,5 +63,5 @@ export const createCheckInRequest = t.Object({
   confidence: t.Optional(t.Integer({ minimum: 1, maximum: 10 })),
   note: t.Optional(t.String({ maxLength: 2000 })),
   // Leave out to keep the key result's current health
-  health: t.Optional(t.UnionEnum(KEY_RESULT_HEALTHS)),
+  health: t.Optional(enumOf(KEY_RESULT_HEALTHS)),
 });
