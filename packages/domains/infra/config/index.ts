@@ -7,7 +7,7 @@ function requireEnv(key: string): string {
 export const config = {
   DATABASE_URL: requireEnv('DATABASE_URL'),
   API_BASE_URL: requireEnv('API_BASE_URL'),
-  PORT: Number(process.env.PORT ?? 3000),
+  PORT: Number(process.env.PORT ?? 3001),
   AUTH_TRUSTED_ORIGINS: (process.env.AUTH_TRUSTED_ORIGINS ?? 'http://localhost:3001/')
     .split(',')
     .map((s) => s.trim()),

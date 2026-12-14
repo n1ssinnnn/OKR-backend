@@ -42,9 +42,9 @@ Request flow: **router → service → repository → Drizzle**.
 
 ## Gotchas
 
-- Port (`3001`) and CORS origin are hardcoded in `app/src/index.ts`; `config.PORT` / `config.FRONTEND_URL` are not used there yet.
+- CORS allows only the origin of `FRONTEND_URL`, and the API listens on `PORT` (default 3001). `API_BASE_URL` must use the same port. A frontend that calls `/api/auth/*` directly must also be listed in `AUTH_TRUSTED_ORIGINS`.
 - `packages/db/index.ts` and `drizzle.config.ts` call `dotenv` with `.env`, but because the scripts pass `--env-file`, already-set variables win — so `:local` scripts still use `.env.local`.
 - Never use `t.UnionEnum` in request schemas: when the field is missing, Elysia fills in its first value, in bodies as well as queries and even when the field is required (a missing `role` became `admin`). Use `enumOf(values)` from `app/src/requests/common.ts`, wrapped in `t.Optional` when needed.
 - Better Auth's own routes (`/api/auth/*`) are mounted too. A user `additionalField` with `input: true` can be changed by any user on themselves through `POST /api/auth/update-user`; keep fields that affect access at `input: false`.
 - Tests that load `@db` or the auth config must import `packages/test/env.ts` first, so they never connect to the database in `.env`.
-- `dev`/`dev:local` use `--elide-lines`, which fails outside a real terminal; run `bun --env-file ../.env.local src/index.ts` from `app/` instead. The port is hardcoded to 3001, so check nothing else is already listening (e.g. a dev server on Supabase) before testing against it.
+- `dev`/`dev:local` use `--elide-lines`, which fails outside a real terminal; run `bun --env-file ../.env.local src/index.ts` from `app/` instead. Check nothing else is already listening on `PORT` (e.g. a dev server on Supabase) before testing against it.
