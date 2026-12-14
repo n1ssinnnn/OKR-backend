@@ -70,6 +70,19 @@ export class UserRepository {
     return this.mapToEntity(row as UserQueryRow);
   }
 
+  // Find by email
+  async findByEmail(email: string): Promise<User | null> {
+    const row = await db.query.user.findFirst({
+      where: (user, { and, eq }) => and(eq(user.email, email), eq(user.isActive, true)),
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return this.mapToEntity(row as UserQueryRow);
+  }
+
   // Find All
   async findAll(paging: PagingParams, ordering: OrderingParams<User>): Promise<PagingResult<User>> {
     const column = sortColumn<AnyPgColumn>(SORTABLE_COLUMNS, ordering.orderBy, user.createdAt);
