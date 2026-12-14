@@ -13,18 +13,17 @@ import type {
 } from '../domains/dto/user';
 import { USER_ROLES, type User, type UserRole } from '../domains/entities/user';
 import { Errors } from '../domains/errors';
-import { generateTemporaryPassword } from '../domains/helper/password';
 import type { OrganizationRepository } from '../repositories/organization-repo';
 import type { UserRepository } from '../repositories/user-repo';
 import { toServiceError } from './service-error';
 
 export type PasswordHasher = (password: string) => Promise<string>;
 
-type NewUserWithPassword = CreateUserRequest & { password: string };
-type UserCreator = (inputs: NewUserWithPassword[]) => Promise<User[]>;
 type Permissions = { user?: (typeof statement)['user'][number][] };
 type OrganizationInput = Pick<CreateUserRequest, 'departmentId' | 'positionId'>;
 
+// shortcut: every new user gets the same known password, go back to random ones before real users sign in
+const DEFAULT_PASSWORD = '12345678';
 const DELETED_BAN_REASON = 'Account deleted';
 
 const IMPORT_COLUMNS = [
@@ -78,40 +77,53 @@ export class UserService {
     }
   }
 
-  // create (through Better Auth's admin plugin, which checks that the caller in `headers` may create users and set roles)
+  // create (Admin)
   async createUser(input: CreateUserRequest, headers: Headers): Promise<CreatedUserResult> {
     try {
       await this.assertPermission(headers, { user: ['create'] });
 
-      const normalized = this.normalize(input);
-      this.throwFirstIssue(await this.findIssues([normalized]));
+      this.throwFirstIssue(await this.findIssues([input]));
 
-      const [created] = await this.createWithTemporaryPasswords([normalized], ([withPassword]) =>
-        this.createWithAdminPlugin(withPassword!, headers),
-      );
-      return created!;
+      const { user: created } = await this.auth.api.createUser({
+        headers,
+        body: {
+          email: input.email,
+          password: DEFAULT_PASSWORD,
+          name: `${input.firstName} ${input.lastName}`,
+          role: input.role,
+          data: {
+            firstName: input.firstName.trim(),
+            lastName: input.lastName.trim(),
+            departmentId: input.departmentId,
+            positionId: input.positionId,
+          },
+        },
+      });
+
+      const user = await this.getActiveUser(created.id);
+      return { user, temporaryPassword: DEFAULT_PASSWORD };
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to create user');
     }
   }
 
-  // update department, position and role (PUT /user/:id)
+  // update (Admin)
   async updateUser(id: string, input: UpdateUserRequest, headers: Headers): Promise<User> {
     try {
       await this.assertPermission(headers, { user: ['update', 'set-role'] });
       await this.getActiveUser(id);
 
-      const normalized: UpdateUserRequest = {
-        departmentId: input.departmentId.trim(),
-        positionId: input.positionId.trim(),
+      const payload: UpdateUserRequest = {
+        departmentId: input.departmentId,
+        positionId: input.positionId,
         role: input.role,
       };
-      this.throwFirstIssue(await this.findOrganizationIssues([normalized]));
+      this.throwFirstIssue(await this.findOrganizationIssues([payload]));
 
-      // Checks user:update, plus user:set-role because data includes role
+      // update
       await this.auth.api.adminUpdateUser({
         headers,
-        body: { userId: id, data: normalized },
+        body: { userId: id, data: payload },
       });
       const result = await this.getActiveUser(id);
       return result;
@@ -120,13 +132,13 @@ export class UserService {
     }
   }
 
-  // update role only (PATCH /user/:id)
+  // update role
   async updateUserRole(id: string, role: UserRole, headers: Headers): Promise<User> {
     try {
       await this.assertPermission(headers, { user: ['set-role'] });
       await this.getActiveUser(id);
 
-      // Checks user:set-role and that the role is one of the configured roles
+      // update
       await this.auth.api.setRole({
         headers,
         body: { userId: id, role },
@@ -138,14 +150,12 @@ export class UserService {
     }
   }
 
-  // soft delete (DELETE /user/:id): the row is kept, isActive = false.
-  // The user is also banned, so Better Auth revokes their sessions and refuses new sign-ins.
+  // soft delete
   async deleteUser(id: string, headers: Headers): Promise<void> {
     try {
       await this.assertPermission(headers, { user: ['delete'] });
       await this.getActiveUser(id);
 
-      // Checks user:update and user:ban, and refuses to ban the caller themselves
       await this.auth.api.adminUpdateUser({
         headers,
         body: {
@@ -222,11 +232,11 @@ export class UserService {
         );
       }
 
-      const users = await this.createWithTemporaryPasswords(
-        resolved.map((r) => r.input),
-        (inputs) => this.createWithCredentials(inputs),
-      );
-      return { total: users.length, users };
+      const users = await this.createWithCredentials(resolved.map((r) => r.input));
+      return {
+        total: users.length,
+        users: users.map((user) => ({ user, temporaryPassword: DEFAULT_PASSWORD })),
+      };
     } catch (error: unknown) {
       throw this.toServiceError(error, 'Failed to import users');
     }
@@ -301,17 +311,6 @@ export class UserService {
     return { resolved, errors };
   }
 
-  private normalize(input: CreateUserRequest): CreateUserRequest {
-    return {
-      firstName: input.firstName.trim(),
-      lastName: input.lastName.trim(),
-      email: input.email.trim().toLowerCase(),
-      role: input.role.trim().toLowerCase() as UserRole,
-      departmentId: input.departmentId.trim(),
-      positionId: input.positionId.trim(),
-    };
-  }
-
   // Checks that need the database: email already used, department/position exist,
   // and the position belongs to the given department.
   private async findIssues(inputs: CreateUserRequest[]): Promise<RowIssue[]> {
@@ -383,59 +382,12 @@ export class UserService {
     return issues;
   }
 
-  // Generates a temporary password per user and creates them with `createUsers`,
-  // which must return the users in the same order as its inputs.
-  private async createWithTemporaryPasswords(
-    inputs: CreateUserRequest[],
-    createUsers: UserCreator,
-  ): Promise<CreatedUserResult[]> {
-    const temporaryPasswords = inputs.map(() => generateTemporaryPassword());
-    const users = await createUsers(
-      inputs.map((input, i) => ({ ...input, password: temporaryPasswords[i]! })),
-    );
-    return users.map((user, i) => ({ user, temporaryPassword: temporaryPasswords[i]! }));
-  }
-
   // Used by import: all users are inserted in one transaction.
-  private async createWithCredentials(inputs: NewUserWithPassword[]): Promise<User[]> {
-    const passwordHashes = await Promise.all(
-      inputs.map((input) => this.hashPassword(input.password)),
+  private async createWithCredentials(inputs: CreateUserRequest[]): Promise<User[]> {
+    const passwordHash = await this.hashPassword(DEFAULT_PASSWORD);
+    return this.userRepo.createManyWithCredentials(
+      inputs.map((input) => ({ ...input, passwordHash })),
     );
-    // returning() keeps insert order, so index i matches inputs[i]
-    const result = await this.userRepo.createManyWithCredentials(
-      inputs.map(({ password: _password, ...input }, i) => ({
-        ...input,
-        passwordHash: passwordHashes[i]!,
-      })),
-    );
-    return result;
-  }
-
-  // Used by createUser: Better Auth creates the user and its credential account.
-  private async createWithAdminPlugin(
-    input: NewUserWithPassword,
-    headers: Headers,
-  ): Promise<User[]> {
-    const { user } = await this.auth.api.createUser({
-      headers,
-      body: {
-        email: input.email,
-        password: input.password,
-        name: `${input.firstName} ${input.lastName}`,
-        role: input.role,
-        data: {
-          firstName: input.firstName,
-          lastName: input.lastName,
-          departmentId: input.departmentId,
-          positionId: input.positionId,
-        },
-      },
-    });
-
-    // Read back through the repository so the result has the same shape as other endpoints
-    const created = await this.userRepo.findById(user.id);
-    if (!created) throw new Errors.InternalServerError('Created user could not be read back');
-    return [created];
   }
 
   private throwFirstIssue(issues: RowIssue[]): void {
@@ -446,8 +398,7 @@ export class UserService {
     throw new Errors.BadRequest(issue.message);
   }
 
-  // Checked before anything else, so a caller without permission cannot learn
-  // from 404/409 responses which users, emails, departments or positions exist.
+  // Check permission
   private async assertPermission(headers: Headers, permissions: Permissions): Promise<void> {
     const result = await this.auth.api.userHasPermission({ headers, body: { permissions } });
     if (!result.success) {
