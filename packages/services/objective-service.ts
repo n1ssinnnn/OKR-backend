@@ -28,6 +28,7 @@ import {
   type ManagedTarget,
 } from './objective-access';
 import { weightTotal } from './key-result-progress';
+import { toServiceError } from './service-error';
 
 // Strict alignment tree: individual → department → company
 const PARENT_LEVEL: Record<ObjectiveLevel, ObjectiveLevel | null> = {
@@ -61,7 +62,7 @@ export class ObjectiveService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to get objectives');
+      throw toServiceError(error, 'Failed to get objectives');
     }
   }
 
@@ -74,7 +75,7 @@ export class ObjectiveService {
       const totalWeight = weightTotal(keyResults);
       return { ...objective, keyResults, totalWeight, weightsBalanced: totalWeight === 100 };
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to get objective');
+      throw toServiceError(error, 'Failed to get objective');
     }
   }
 
@@ -116,7 +117,7 @@ export class ObjectiveService {
       );
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to create objective');
+      throw toServiceError(error, 'Failed to create objective');
     }
   }
 
@@ -166,7 +167,7 @@ export class ObjectiveService {
       }
       return updated;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to update objective');
+      throw toServiceError(error, 'Failed to update objective');
     }
   }
 
@@ -223,7 +224,7 @@ export class ObjectiveService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to change objective status');
+      throw toServiceError(error, 'Failed to change objective status');
     }
   }
 
@@ -248,7 +249,7 @@ export class ObjectiveService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to delete objective');
+      throw toServiceError(error, 'Failed to delete objective');
     }
   }
 
@@ -344,11 +345,5 @@ export class ObjectiveService {
       throw new Errors.NotFound('Objective not found');
     }
     return objective;
-  }
-
-  private toServiceError(error: unknown, fallbackMessage: string): Errors.ApiError {
-    if (error instanceof Errors.ApiError) return error;
-    const message = (error as { message?: string } | null)?.message;
-    return new Errors.InternalServerError(message ?? fallbackMessage);
   }
 }

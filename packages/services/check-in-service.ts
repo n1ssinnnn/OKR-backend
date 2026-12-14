@@ -10,6 +10,7 @@ import type { KeyResultRepository } from '../repositories/key-result-repo';
 import type { ObjectiveRepository } from '../repositories/objective-repo';
 import { recalculateObjectiveProgress, toStoredValue } from './key-result-progress';
 import { assertCanCheckIn, canViewObjective } from './objective-access';
+import { toServiceError } from './service-error';
 
 // Check-ins record a key result's new value. They are append-only: a wrong value is
 // corrected with a new check-in. Allowed for the key result's owner or anyone who may
@@ -37,7 +38,7 @@ export class CheckInService {
       const result = await this.checkInRepo.findByKeyResultId(keyResultId, paging, orderDirection);
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to get check-ins');
+      throw toServiceError(error, 'Failed to get check-ins');
     }
   }
 
@@ -107,13 +108,7 @@ export class CheckInService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to create check-in');
+      throw toServiceError(error, 'Failed to create check-in');
     }
-  }
-
-  private toServiceError(error: unknown, fallbackMessage: string): Errors.ApiError {
-    if (error instanceof Errors.ApiError) return error;
-    const message = (error as { message?: string } | null)?.message;
-    return new Errors.InternalServerError(message ?? fallbackMessage);
   }
 }

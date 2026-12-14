@@ -1,6 +1,8 @@
 import { t } from 'elysia';
 import { ORDER_DIRECTION } from '../../../packages/domains/entities/common';
 
+export const requiredText = t.String({ minLength: 1, pattern: '\\S' }); // not empty or whitespace only
+
 // Use this for every enum, in bodies and in queries, instead of t.UnionEnum: when a t.UnionEnum
 // field is missing, Elysia fills in its first value (e.g. role becomes 'admin') instead of
 // rejecting the request or leaving the field out.

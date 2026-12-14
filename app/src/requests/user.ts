@@ -1,12 +1,10 @@
 import { t } from 'elysia';
-import { enumOf, QueryPagingValidator } from './common';
+import { enumOf, QueryPagingValidator, requiredText } from './common';
 import { USER_ROLES } from '../../../packages/domains/entities/user';
 
 export const userIdParams = t.Object({ id: t.String() });
 
 export const listUsersQuery = t.Composite([QueryPagingValidator]);
-
-const requiredText = t.String({ minLength: 1, pattern: '\\S' }); // not empty or whitespace only
 
 export const createUserRequest = t.Object({
   firstName: requiredText,

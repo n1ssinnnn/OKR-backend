@@ -32,7 +32,7 @@ Request flow: **router → service → repository → Drizzle**.
 - `app/src/middleware/require-auth.ts` — Elysia plugin with `as: 'scoped'` hooks; derives `authSession` from request headers via `auth.api.getSession` and throws `Errors.Unauthorized` when absent.
 - `app/src/routers/*` — Elysia instances with `prefix` and OpenAPI `tags`; validation schemas live in `app/src/requests/*` (TypeBox `t`). `QueryPagingValidator` provides `page/perPage/orderBy/orderDirection` defaults and limits (`perPage` at most 100).
 - `app/src/service-di.ts` — manual DI: instantiates repositories and services once and exports the singletons routers use. New services/repos are wired here.
-- `packages/services/*` — business logic classes taking dependencies via constructor. Convention: wrap in try/catch, rethrow `Errors.ApiError`, convert anything else to `Errors.InternalServerError`.
+- `packages/services/*` — business logic classes taking dependencies via constructor. Convention: wrap in try/catch and `throw toServiceError(error, '<what failed>')` (`service-error.ts`), which keeps `Errors.ApiError`s and turns anything else into an `Errors.InternalServerError` with the original error as `cause`; `error-handler.ts` logs it.
 - `packages/repositories/*` — Drizzle queries; map DB rows to domain entities via `mapToEntity` (e.g. DB `isActive` → entity `status`). Paged lists return `PagingResult<T>` built with `buildPagingResult`.
 - `packages/domains/` — `entities/` (domain types, paging/ordering types), `dto/`, `errors/` (`ApiError` subclasses carrying HTTP status + title, exported as the `Errors` namespace), `infra/config` (env vars validated with `requireEnv`; throws at import time if missing).
 - `packages/auth/auth.ts` — Better Auth config. Users are not created through Better Auth: `UserRepository.createManyWithCredentials` inserts the `user` row plus a `credential` `account` row (password hashed with `(await auth.$context).password.hash`, wired in `service-di.ts`) so they can sign in normally. User `additionalFields` (`firstName`, `lastName`, `departmentId`, `positionId`) must stay in sync with the `user` table in `packages/db/schema.ts`.
@@ -42,10 +42,9 @@ Request flow: **router → service → repository → Drizzle**.
 
 ## Gotchas
 
-- Port (`3001`) and CORS origin are hardcoded in `app/src/index.ts`; `config.PORT` / `config.FRONTEND_URL` are not used there yet.
+- CORS allows only the origin of `FRONTEND_URL`, and the API listens on `PORT` (default 3001). `API_BASE_URL` must use the same port. A frontend that calls `/api/auth/*` directly must also be listed in `AUTH_TRUSTED_ORIGINS`.
 - `packages/db/index.ts` and `drizzle.config.ts` call `dotenv` with `.env`, but because the scripts pass `--env-file`, already-set variables win — so `:local` scripts still use `.env.local`.
-- The root `index.ts` is an unused Bun template stub.
 - Never use `t.UnionEnum` in request schemas: when the field is missing, Elysia fills in its first value, in bodies as well as queries and even when the field is required (a missing `role` became `admin`). Use `enumOf(values)` from `app/src/requests/common.ts`, wrapped in `t.Optional` when needed.
 - Better Auth's own routes (`/api/auth/*`) are mounted too. A user `additionalField` with `input: true` can be changed by any user on themselves through `POST /api/auth/update-user`; keep fields that affect access at `input: false`.
 - Tests that load `@db` or the auth config must import `packages/test/env.ts` first, so they never connect to the database in `.env`.
-- `dev`/`dev:local` use `--elide-lines`, which fails outside a real terminal; run `bun --env-file ../.env.local src/index.ts` from `app/` instead. The port is hardcoded to 3001, so check nothing else is already listening (e.g. a dev server on Supabase) before testing against it.
+- `dev`/`dev:local` use `--elide-lines`, which fails outside a real terminal; run `bun --env-file ../.env.local src/index.ts` from `app/` instead. Check nothing else is already listening on `PORT` (e.g. a dev server on Supabase) before testing against it.

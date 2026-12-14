@@ -2,9 +2,12 @@ import { createAccessControl } from 'better-auth/plugins/access';
 import { defaultStatements } from 'better-auth/plugins/admin/access';
 import type { UserRole } from '../domains/entities/user';
 
-// Resources and the actions on them. Add OKR resources here as they are implemented.
+// Resources and the actions on them, for rules that depend on the role alone. Objectives and key
+// results also depend on department and owner: see packages/services/objective-access.ts
 export const statement = {
   ...defaultStatements,
+  // activate also closes the current cycle
+  cycle: ['create', 'update', 'activate'],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -12,8 +15,10 @@ export const ac = createAccessControl(statement);
 // Admin can do everything (adminAc leaves out "impersonate-admins", so the full statement is used)
 export const admin = ac.newRole(statement);
 
-// TODO: permissions for executive and manager are not decided yet
-export const executive = ac.newRole({});
+export const executive = ac.newRole({ cycle: ['create', 'update'] });
+
+// Managers act only within their own department, which a role cannot express. Granting e.g.
+// user:update here would let them edit users of every department.
 export const manager = ac.newRole({});
 
 // Default role for new users; same as Better Auth's default "user" role (no admin permissions)

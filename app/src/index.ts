@@ -2,6 +2,7 @@ import { Elysia } from 'elysia';
 import { openapi } from '@elysia/openapi';
 import { cors } from '@elysia/cors';
 import { auth } from '../../packages/auth/auth';
+import { config } from '../../packages/domains/infra';
 import { userRoute } from './routers/user-route';
 import { objectiveRoute } from './routers/objective-route';
 import { keyResultRoute } from './routers/key-result-route';
@@ -26,7 +27,7 @@ const app = new Elysia()
   // CORS
   .use(
     cors({
-      origin: 'http://localhost:3001',
+      origin: new URL(config.FRONTEND_URL).origin,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       credentials: true,
       allowedHeaders: ['Content-Type', 'Authorization'],
@@ -47,6 +48,6 @@ const app = new Elysia()
       .use(keyResultRoute),
   )
 
-  .listen(3001);
+  .listen(config.PORT);
 
 console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
