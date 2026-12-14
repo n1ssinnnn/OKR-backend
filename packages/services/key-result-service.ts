@@ -28,6 +28,7 @@ import {
   weightAllocationError,
 } from './key-result-progress';
 import { assertCanManageObjective, canViewObjective } from './objective-access';
+import { toServiceError } from './service-error';
 
 // Key results are managed by whoever may manage their objective (see objective-access).
 // Every write runs in one transaction that locks the objective row first, then the
@@ -51,7 +52,7 @@ export class KeyResultService {
       }
       return keyResult;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to get key result');
+      throw toServiceError(error, 'Failed to get key result');
     }
   }
 
@@ -97,7 +98,7 @@ export class KeyResultService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to create key result');
+      throw toServiceError(error, 'Failed to create key result');
     }
   }
 
@@ -158,7 +159,7 @@ export class KeyResultService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to update key result');
+      throw toServiceError(error, 'Failed to update key result');
     }
   }
 
@@ -203,7 +204,7 @@ export class KeyResultService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to change key result status');
+      throw toServiceError(error, 'Failed to change key result status');
     }
   }
 
@@ -243,7 +244,7 @@ export class KeyResultService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to update key result weights');
+      throw toServiceError(error, 'Failed to update key result weights');
     }
   }
 
@@ -267,7 +268,7 @@ export class KeyResultService {
       });
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to delete key result');
+      throw toServiceError(error, 'Failed to delete key result');
     }
   }
 
@@ -343,11 +344,5 @@ export class KeyResultService {
       throw new Errors.BadRequest('The key result owner must belong to the objective department');
     }
     return owner.id;
-  }
-
-  private toServiceError(error: unknown, fallbackMessage: string): Errors.ApiError {
-    if (error instanceof Errors.ApiError) return error;
-    const message = (error as { message?: string } | null)?.message;
-    return new Errors.InternalServerError(message ?? fallbackMessage);
   }
 }

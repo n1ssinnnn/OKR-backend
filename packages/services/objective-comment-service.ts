@@ -10,6 +10,7 @@ import { Errors } from '../domains/errors';
 import type { ObjectiveCommentRepository } from '../repositories/objective-comment-repo';
 import type { ObjectiveRepository } from '../repositories/objective-repo';
 import { canManageObjective, canViewObjective } from './objective-access';
+import { toServiceError } from './service-error';
 
 // Comments let people who may not edit an objective (e.g. executives on individual
 // objectives) tell its owner what to change. Anyone who can see the objective can
@@ -37,7 +38,7 @@ export class ObjectiveCommentService {
       );
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to get comments');
+      throw toServiceError(error, 'Failed to get comments');
     }
   }
 
@@ -51,7 +52,7 @@ export class ObjectiveCommentService {
       const result = await this.commentRepo.create(objectiveId, input.body.trim(), actor.id);
       return result;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to create comment');
+      throw toServiceError(error, 'Failed to create comment');
     }
   }
 
@@ -89,7 +90,7 @@ export class ObjectiveCommentService {
         throw new Errors.InternalServerError('Resolved comment could not be read back');
       return resolved;
     } catch (error: unknown) {
-      throw this.toServiceError(error, 'Failed to resolve comment');
+      throw toServiceError(error, 'Failed to resolve comment');
     }
   }
 
@@ -100,11 +101,5 @@ export class ObjectiveCommentService {
       throw new Errors.NotFound('Objective not found');
     }
     return objective;
-  }
-
-  private toServiceError(error: unknown, fallbackMessage: string): Errors.ApiError {
-    if (error instanceof Errors.ApiError) return error;
-    const message = (error as { message?: string } | null)?.message;
-    return new Errors.InternalServerError(message ?? fallbackMessage);
   }
 }

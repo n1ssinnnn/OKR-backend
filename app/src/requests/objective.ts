@@ -1,8 +1,6 @@
 import { t } from 'elysia';
-import { enumOf, QueryPagingValidator } from './common';
+import { enumOf, QueryPagingValidator, requiredText } from './common';
 import { OBJECTIVE_LEVELS, OBJECTIVE_STATUSES } from '../../../packages/domains/entities/objective';
-
-const requiredText = t.String({ minLength: 1, pattern: '\\S' }); // not empty or whitespace only
 
 export const objectiveIdParams = t.Object({ id: t.String() });
 

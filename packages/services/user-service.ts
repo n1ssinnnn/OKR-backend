@@ -16,6 +16,7 @@ import { Errors } from '../domains/errors';
 import { generateTemporaryPassword } from '../domains/helper/password';
 import type { OrganizationRepository } from '../repositories/organization-repo';
 import type { UserRepository } from '../repositories/user-repo';
+import { toServiceError } from './service-error';
 
 export type PasswordHasher = (password: string) => Promise<string>;
 
@@ -63,17 +64,10 @@ export class UserService {
       const users = await this.userRepo.findAll(paging, ordering);
       return users;
     } catch (error: unknown) {
-      if (error instanceof Errors.ApiError) throw error;
-      const err = error as {
-        statusCode?: number;
-        status?: number;
-        message?: string;
-      };
-      throw new Errors.InternalServerError(err?.message ?? 'Failed to get all users');
+      throw this.toServiceError(error, 'Failed to get all users');
     }
   }
 
-  // getById
   // getById (soft-deleted users get 404)
   async getUserById(id: string): Promise<User> {
     try {
@@ -97,14 +91,7 @@ export class UserService {
       );
       return created!;
     } catch (error: unknown) {
-      if (error instanceof Errors.ApiError) throw error;
-      if (isAPIError(error)) throw this.toApiError(error);
-      const err = error as {
-        statusCode?: number;
-        status?: number;
-        message?: string;
-      };
-      throw new Errors.InternalServerError(err?.message ?? 'Failed to create user');
+      throw this.toServiceError(error, 'Failed to create user');
     }
   }
 
@@ -241,13 +228,7 @@ export class UserService {
       );
       return { total: users.length, users };
     } catch (error: unknown) {
-      if (error instanceof Errors.ApiError) throw error;
-      const err = error as {
-        statusCode?: number;
-        status?: number;
-        message?: string;
-      };
-      throw new Errors.InternalServerError(err?.message ?? 'Failed to import users');
+      throw this.toServiceError(error, 'Failed to import users');
     }
   }
 
@@ -482,10 +463,8 @@ export class UserService {
   }
 
   private toServiceError(error: unknown, fallbackMessage: string): Errors.ApiError {
-    if (error instanceof Errors.ApiError) return error;
     if (isAPIError(error)) return this.toApiError(error);
-    const message = (error as { message?: string } | null)?.message;
-    return new Errors.InternalServerError(message ?? fallbackMessage);
+    return toServiceError(error, fallbackMessage);
   }
 
   private toApiError(error: { statusCode: number; message: string }): Errors.ApiError {

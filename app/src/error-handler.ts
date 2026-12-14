@@ -15,6 +15,7 @@ export const errorHandler = new Elysia({ name: 'error-handler' }).onError(
 
       // Do not send internal exception details to API clients.
       if (error.status >= 500) {
+        console.error(error);
         return { error: internalServerError };
       }
 

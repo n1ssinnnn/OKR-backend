@@ -1,12 +1,10 @@
 import { t } from 'elysia';
-import { enumOf, QueryPagingValidator } from './common';
+import { enumOf, QueryPagingValidator, requiredText } from './common';
 import {
   KEY_RESULT_HEALTHS,
   KEY_RESULT_STATUSES,
   METRIC_TYPES,
 } from '../../../packages/domains/entities/key-result';
-
-const requiredText = t.String({ minLength: 1, pattern: '\\S' }); // not empty or whitespace only
 
 // Bounds of the numeric(14, 4) columns
 const value = t.Number({ minimum: -9999999999, maximum: 9999999999 });
