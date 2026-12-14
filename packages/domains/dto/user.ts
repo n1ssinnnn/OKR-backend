@@ -20,7 +20,7 @@ export type UpdateUserRequest = {
   role: UserRole;
 };
 
-// Returned once to the admin; the password is stored only as a hash.
+// temporaryPassword is the shared default password (see user-service.ts)
 export type CreatedUserResult = {
   user: User;
   temporaryPassword: string;
